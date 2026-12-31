@@ -14,6 +14,10 @@ for (const name of ['CustodyEscrow', 'CastFunder']) {
   writeFileSync(join(dest, `${name}.json`), JSON.stringify({ abi, bytecode: bytecode.object }))
 }
 
+// The practice chain puts this code at Multicall3's address, so only the code is needed.
+const batch = JSON.parse(readFileSync(join(out, 'Batch.sol/Batch.json')))
+writeFileSync(join(dest, 'Batch.json'), JSON.stringify({ abi: batch.abi, code: batch.deployedBytecode.object }))
+
 const infos = readdirSync(join(out, 'build-info')).map((f) => JSON.parse(readFileSync(join(out, 'build-info', f))))
 const info = infos.find((i) => i.input?.sources?.['contracts/src/CustodyEscrow.sol'])
 if (!info) throw new Error('No build info. Run: forge build --skip test --build-info --force')

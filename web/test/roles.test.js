@@ -4,7 +4,7 @@ import { Wallet, ZeroHash, parseEther } from 'ethers'
 import { Client } from '../src/chain/client.js'
 import { sandboxProvider } from '../src/chain/network.js'
 import { NORMAL_WEIGHT, PARTY as P, S } from '../src/domain.js'
-import { JURY, acceptOffer, createOffers, makeOffer, nextTask } from '../src/offers.js'
+import { JURY, acceptAll, acceptOffer, createOffers, makeOffer, nextTask } from '../src/offers.js'
 import { TRICKS, setTheScene, tryTrick } from '../src/cheat.js'
 
 const BOX = { condition: 0, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, evidence: ZeroHash }
@@ -73,15 +73,33 @@ test('preparing the accounts can be repeated after it stops halfway', async () =
   await sandbox.setBalance(operator.address, parseEther('0.05'))
   const { address } = await Client.deploy(operator.connect(provider))
   const c = new Client({ provider, sandbox, address, operatorKey: operator.privateKey })
+  await c.prepareCast()
+  assert.equal(Number(await c.reader.jurorCount()), 0) // jurors wait for the first dispute
   const send = c.send.bind(c)
   c.send = (w, method, ...rest) => (method === 'joinJury' ? Promise.reject(new Error('stopped')) : send(w, method, ...rest))
-  await assert.rejects(c.prepareCast(), /stopped/)
+  await assert.rejects(c.prepareJury(), /stopped/)
   const before = await provider.getBalance(address)
   c.send = send
-  await c.prepareCast()
+  await c.prepareJury()
   assert.equal(await provider.getBalance(address), before) // no deposit was paid twice
   assert.equal(Number(await c.reader.jurorCount()), 5)
   await sandbox.setBalance(operator.address, 0n)
   await sandbox.setBalance(c.roles[P.Seller].address, 0n)
   await assert.rejects(c.prepareCast(), /more test ETH/)
+})
+
+test('a van full of parcels is signed in one transaction, and a bad one does not stop the rest', async () => {
+  const c = await start()
+  const items = []
+  for (const n of [0, 1, 2, 3]) {
+    await c.prepareCast()
+    const { orderId } = await c.openOrder(`v${n}`)
+    const offer = await makeOffer(c, { orderId, leg: 0, scan: BOX, party: P.Seller })
+    items.push({ orderId, offer, party: P.Warehouse, chip: c.makeChip(n === 2 ? 'copied' : `v${n}`) })
+  }
+  const { recorded, gasUsed } = await acceptAll(c, items)
+  assert.deepEqual(recorded, [items[0], items[1], items[3]].map((i) => i.orderId))
+  console.log('gas per parcel in the van', Number(gasUsed) / 4)
+  const { history } = await c.loadCase(items[0].orderId)
+  assert.equal((await c.orderCost(history)).transactions, 3)
 })

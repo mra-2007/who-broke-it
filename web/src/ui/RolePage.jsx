@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { explainError } from '../chain/client.js'
 import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, partyName, rupees } from '../domain.js'
-import { JURY, acceptOffer, makeOffer, nextTask } from '../offers.js'
+import { JURY, acceptAll, acceptOffer, makeOffer, nextTask } from '../offers.js'
 import { ROLES } from '../roles.js'
 import { Jury, Report, Settle } from './Desk.jsx'
 import { Count, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
@@ -17,6 +17,7 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const [last, setLast] = useState(null) // the order this person just worked on
+  const [note, setNote] = useState(null)
 
   const refresh = useCallback(async () => {
     const [listed, now, account] = await Promise.all([
@@ -35,6 +36,7 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
   const act = async (label, job, id = null) => {
     setBusy(label)
     setError(null)
+    setNote(null)
     try {
       const result = await job()
       await refresh()
@@ -58,6 +60,16 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
   const current = waiting.find(({ order }) => order.id === picked) ?? waiting[0]
   const after = last && state.orders.find(({ order }) => order.id === last)
   const wallet = role.party === null ? null : client.roles[role.party]
+
+  // Only offers that report nothing new. A parcel that got worse deserves its own look.
+  const clean = waiting.filter(({ order, task }) => task.kind === 'answer' && book.offers.get(order).scan.condition === order.condition)
+  const van = clean.filter(({ order }) => order.nextLeg === clean[0].order.nextLeg)
+  const signVan = () => act('Signing them all', async () => {
+    const { recorded, gasUsed } = await acceptAll(client, van.map(({ order }) => ({
+      orderId: order.id, offer: book.offers.get(order), party: me, chip: client.makeChip(book.recall(order.id).chip),
+    })))
+    setNote(`${recorded.length} of ${van.length} handovers recorded in one transaction, ${Math.round(Number(gasUsed) / van.length).toLocaleString('en-IN')} gas each.`)
+  })
 
   const list = () => act('Locking your bond and listing the item', async () => {
     await client.prepareCast()
@@ -88,6 +100,7 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {note && <div className="baton" role="status"><p><b>Done.</b> {note}</p></div>}
       {after?.task && after.task.who !== me && (
         <div className="baton" role="status">
           <p><b>Done.</b> Order {last} now waits for the {roleOf(after.task.who).name.toLowerCase()}.</p>
@@ -123,6 +136,14 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
               ))}
             </ul>
           ) : <Empty text="The shop is empty." action="List an item as the seller" go={() => enter('seller')} />}
+        </section>
+      )}
+
+      {van.length > 1 && (
+        <section className="van">
+          <div><h2>{van.length} parcels at once</h2>
+            <p>Orders {van.map(({ order }) => order.id).join(', ')} are signed with nothing new to report. If you have checked them all, send them together. It costs less than one by one.</p></div>
+          <button className="go" disabled={Boolean(busy)} onClick={signVan}>{busy ?? `Sign all ${van.length}`}</button>
         </section>
       )}
 

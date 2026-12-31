@@ -193,6 +193,7 @@ export async function createSandbox() {
     /** Test helpers that a real chain does not have. */
     mine: (n = 1) => enqueue(() => { for (let i = 0; i < n; i++) mine() }),
     skipTime: (seconds) => enqueue(() => { clockOffset += seconds; mine() }),
+    setCode: (a, code) => enqueue(() => vm.stateManager.putCode(createAddressFromString(a), hexToBytes(code))),
     setBalance: (a, wei) => enqueue(() => vm.stateManager.putAccount(createAddressFromString(a), createAccount({ balance: wei }))),
   }
 }

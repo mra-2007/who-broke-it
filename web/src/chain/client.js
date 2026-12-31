@@ -2,6 +2,8 @@
 import { Contract, ContractFactory, formatEther, Interface, NonceManager, Wallet, id as hashText, keccak256, concat } from 'ethers'
 import escrowArtifact from '../generated/CustodyEscrow.json' with { type: 'json' }
 import funderArtifact from '../generated/CastFunder.json' with { type: 'json' }
+import batchArtifact from '../generated/Batch.json' with { type: 'json' }
+import { MULTICALL } from './network.js'
 import {
   HANDOVER_TYPES, JUROR_BOND_WEI, JURY_WINDOW, LEG_TIMEOUT, PARTIES, PARTY, PRICE_WEI, REGISTER_TYPES, RETURN_WINDOW, ROUTE,
   VERDICT_TYPES,
@@ -48,9 +50,13 @@ export class Client {
     }
   }
 
-  async send(wallet, method, args = [], overrides = {}) {
+  send(wallet, method, args = [], overrides = {}) {
+    return this.transact(wallet, new Contract(this.address, escrowArtifact.abi), method, args, overrides)
+  }
+
+  async transact(wallet, target, method, args, overrides = {}) {
     const signer = this.signers.get(wallet.address)
-    const contract = new Contract(this.address, escrowArtifact.abi, signer)
+    const contract = target.connect(signer)
     try {
       // Room above the estimate, because other people's transactions can change the cost in between.
       const gasLimit = ((await contract[method].estimateGas(...args, overrides)) * 12n) / 10n
@@ -72,8 +78,12 @@ export class Client {
     return { address: await contract.getAddress(), txHash: receipt.hash, block: receipt.blockNumber }
   }
 
-  /** What each demo account still needs, so setup can be repeated safely after an interruption. */
-  async castNeeds() {
+  /**
+   * What each demo account still needs, so setup can be repeated safely after an interruption.
+   * @param jury true for the jurors, false for the four roles
+   * @param parcels how many parcels the warehouse or the courier is about to accept
+   */
+  async castNeeds({ jury = false, parcels = 1 } = {}) {
     const bond = await this.reader.bondFor(PRICE_WEI)
     const fee = await this.reader.juryFee(PRICE_WEI)
     const { maxFeePerGas } = await this.provider.getFeeData()
@@ -83,7 +93,7 @@ export class Client {
     // A disputed order costs the seller about 5 million, and a juror 0.6 million to join.
     // `full` is what a top-up brings the wallet to. Below `least`, one more story may not finish.
     const role = (i, name, spend, full, least) => ({
-      wallet: this.roles[i], name, bond: i === PARTY.Buyer ? 0n : bond, full: spend + gas(full), least: spend + gas(least),
+      wallet: this.roles[i], name, bond: i === PARTY.Buyer ? 0n : i === PARTY.Seller ? bond : bond * BigInt(parcels), full: spend + gas(full), least: spend + gas(least),
     })
     const plan = [
       role(0, 'seller', fee, 14_000_000, 7_000_000), // also relays the handovers
@@ -95,7 +105,7 @@ export class Client {
       })),
     ]
     return Promise.all(
-      plan.map(async ({ wallet, name, bond: target, full, least, juror }) => {
+      plan.filter((p) => Boolean(p.juror) === jury).map(async ({ wallet, name, bond: target, full, least, juror }) => {
         const [balance, available, seated] = await Promise.all([
           this.provider.getBalance(wallet.address),
           this.reader.available(wallet.address),
@@ -109,8 +119,13 @@ export class Client {
     )
   }
 
-  async prepareCast(onStep = () => {}) {
-    const needs = await this.castNeeds()
+  /** Seats the demo jurors. Most orders never need a jury, so this waits for the first dispute. */
+  prepareJury() {
+    return this.prepareCast(() => {}, { jury: true })
+  }
+
+  async prepareCast(onStep = () => {}, options = {}) {
+    const needs = await this.castNeeds(options)
     const topUps = needs.filter((n) => n.topUp > 0n)
     if (topUps.length) {
       onStep('Sending test ETH to the demo accounts')
@@ -127,7 +142,7 @@ export class Client {
       })
       await funder.deploymentTransaction().wait()
     }
-    onStep('Posting bonds and seating the jury')
+    onStep('Posting bonds')
     // Every account finishes before an error is reported, so that a retry sees the true balances.
     const results = await Promise.allSettled(
       needs.map(async (n) => {
@@ -190,7 +205,21 @@ export class Client {
     return this.submitHandover({ orderId, scan, sigs })
   }
 
+  /**
+   * Many handovers in one transaction, for a van full of parcels. One bad signature stops only its
+   * own parcel. Returns the ids of the orders that were recorded.
+   */
+  async submitBatch(items) {
+    const calls = items.map(({ orderId, scan, sigs }) => ({
+      target: this.address, allowFailure: true, callData: escrowInterface.encodeFunctionData('handover', [orderId, scan, sigs]),
+    }))
+    const tx = await this.transact(this.roles[PARTY.Seller], new Contract(MULTICALL, batchArtifact.abi), 'aggregate3', [calls])
+    const recorded = tx.receipt.logs.map((l) => escrowInterface.parseLog(l)).filter((e) => e?.name === 'HandedOver')
+    return { ...tx, recorded: recorded.map((e) => Number(e.args.orderId)) }
+  }
+
   async dispute({ orderId, by, evidence }) {
+    await this.prepareJury()
     const { price } = await this.reader.getOrder(orderId)
     return this.send(this.roles[by], 'openDispute', [orderId, evidence], { value: await this.reader.juryFee(price) })
   }
@@ -294,6 +323,21 @@ export class Client {
       .map((log) => ({ hash: log.transactionHash, event: escrowInterface.parseLog(log) }))
       .filter(({ event }) => event?.fragment.inputs[0].name === 'orderId')
       .map(({ hash, event }) => ({ hash, name: event.name, args: event.args }))
+  }
+
+  /** What an order has cost in network fees so far. A shared transaction counts in full. */
+  async orderCost(history) {
+    this.receipts ??= new Map()
+    const hashes = [...new Set(history.map((e) => e.hash))]
+    const receipts = await Promise.all(hashes.map(async (hash) => {
+      if (!this.receipts.has(hash)) this.receipts.set(hash, await this.provider.getTransactionReceipt(hash))
+      return this.receipts.get(hash)
+    }))
+    return {
+      transactions: hashes.length,
+      gas: receipts.reduce((sum, r) => sum + r.gasUsed, 0n),
+      fee: receipts.reduce((sum, r) => sum + r.fee, 0n),
+    }
   }
 
   /** What one account holds in the contract, and its track record. */

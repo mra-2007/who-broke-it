@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { formatEther } from 'ethers'
 import { explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
 import { readEvidence } from '../chain/evidence.js'
@@ -16,7 +17,6 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const [skipped, setSkipped] = useState(false)
-  const [gas, setGas] = useState(0n)
   const [imports, setImports] = useState(0) // remounts what reads local evidence
 
   const refresh = useCallback(async () => {
@@ -32,8 +32,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
     setBusy(label)
     setError(null)
     try {
-      const result = await job()
-      if (result?.gasUsed) setGas((g) => g + result.gasUsed)
+      await job()
       await refresh()
       return true
     } catch (e) {
@@ -71,11 +70,12 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           {order.dispute.round > 0 && !(mine && order.status === S.Disputed) && (
             <section className="panel"><h2>The evidence</h2><Claim key={imports} order={order} /></section>
           )}
-          <Log order={order} live={!client.sandbox} gas={gas} />
+          <Log order={order} live={!client.sandbox} />
         </div>
         <aside>
           <Money order={order} />
           <Suspects order={order} />
+          <Cost order={order} client={client} />
           <Passport order={order} live={!client.sandbox} />
           <CaseFile order={order} onOpened={() => setImports((n) => n + 1)} />
         </aside>
@@ -157,6 +157,23 @@ function Suspects({ order }) {
   )
 }
 
+function Cost({ order, client }) {
+  const [cost, setCost] = useState(null)
+  useEffect(() => { client.orderCost(order.history).then(setCost, () => {}) }, [client, order])
+  if (!cost) return null
+  return (
+    <section className="panel">
+      <h2>What it cost</h2>
+      <dl>
+        <dt>Transactions</dt><dd>{cost.transactions}</dd>
+        <dt>Gas</dt><dd>{Number(cost.gas).toLocaleString('en-IN')}</dd>
+        {!client.sandbox && <><dt>Network fee</dt><dd>{Number(formatEther(cost.fee)).toFixed(9)} test ETH</dd></>}
+      </dl>
+      <p>Signing, photos and AI checks cost nothing.{client.sandbox ? ' Sepolia charges more gas for storage than this practice chain.' : ''}</p>
+    </section>
+  )
+}
+
 function Passport({ order, live }) {
   const { passport } = order
   const who = (a) => {
@@ -194,7 +211,7 @@ const describe = {
   OrderCancelled: () => 'Seller cancelled the listing',
 }
 
-function Log({ order, live, gas }) {
+function Log({ order, live }) {
   return (
     <section className="log">
       <h2>On the chain</h2>
@@ -210,7 +227,6 @@ function Log({ order, live, gas }) {
           )
         })}
       </ol>
-      {gas > 0n && <p>Gas used in this visit: {Number(gas).toLocaleString('en-IN')}</p>}
     </section>
   )
 }

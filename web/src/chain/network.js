@@ -1,5 +1,9 @@
 // The two places the app can run: the sandbox inside the page, or the public Sepolia testnet.
 import { BrowserProvider, JsonRpcProvider, Network } from 'ethers'
+import batch from '../generated/Batch.json' with { type: 'json' }
+
+// Multicall3 lives at this address on Sepolia and most other chains. It has no owner.
+export const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11'
 
 export const SEPOLIA = {
   id: 'sepolia',
@@ -11,6 +15,7 @@ export const SEPOLIA = {
 export async function sandboxProvider() {
   const { createSandbox } = await import('./sandbox.js')
   const sandbox = await createSandbox()
+  await sandbox.setCode(MULTICALL, batch.code)
   const provider = new BrowserProvider(sandbox, 31337, { cacheTimeout: -1, staticNetwork: true })
   provider.pollingInterval = 50
   return { provider, sandbox }

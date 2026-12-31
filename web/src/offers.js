@@ -19,12 +19,27 @@ export async function makeOffer(client, { orderId, leg, scan, party }) {
   return { leg, scan, by: party, sig: await client.signScan({ orderId, leg, scan }, client.roles[party]) }
 }
 
-/** The other side signs the same scan, the chip signs too, and the handover goes on the chain. */
-export async function acceptOffer(client, { orderId, offer, party, chip }) {
+/** The other side signs the same scan, and the chip signs too. The result is ready to send. */
+async function countersign(client, { orderId, offer, party, chip }) {
   const { leg, scan } = offer
   const [mine, tag] = await Promise.all([client.roles[party], chip].map((w) => client.signScan({ orderId, leg, scan }, w)))
   const [giver, receiver] = ROUTE[leg][0] === party ? [mine, offer.sig] : [offer.sig, mine]
-  return client.submitHandover({ orderId, scan, sigs: { giver, receiver, tag } })
+  return { orderId, scan, sigs: { giver, receiver, tag } }
+}
+
+/** Accepting an item locks a bond the first time, so make sure there is one for every parcel. */
+const readyBonds = (client, items) =>
+  items[0].offer.leg < 2 ? client.prepareCast(() => {}, { parcels: items.length }) : null
+
+export async function acceptOffer(client, item) {
+  await readyBonds(client, [item])
+  return client.submitHandover(await countersign(client, item))
+}
+
+/** Accepts many offers in one transaction. */
+export async function acceptAll(client, items) {
+  await readyBonds(client, items)
+  return client.submitBatch(await Promise.all(items.map((item) => countersign(client, item))))
 }
 
 export const JURY = 'jury'
