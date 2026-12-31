@@ -3,7 +3,7 @@ import { formatEther } from 'ethers'
 import { explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
 import { readEvidence } from '../chain/evidence.js'
-import { CONDITIONS, LEG_NAMES, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
+import { CONDITIONS, LEG_NAMES, LEG_TIMEOUT, RETURN_WINDOW, holderAt, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
 import { STORIES, stepsDone } from '../stories.js'
 import { Route } from './Route.jsx'
 import { Detective } from './Detective.jsx'
@@ -11,6 +11,7 @@ import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
 import { Count } from './parts.jsx'
+import { Clock, Payments } from './motion.jsx'
 import { ItemLabel } from './Item.jsx'
 
 export function CaseView({ client, orderId, story: storyId, chip, back }) {
@@ -52,7 +53,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
   return (
     <div className="page">
-      <Route order={order} title={story?.title ?? `Order ${order.id}`}>
+      <Route order={order} title={story?.title ?? `Order ${order.id}`} scan={Boolean(busy)}>
         <p>{story ? `Order ${order.id}, ` : ''}{rupees(order.price)} cup and saucer{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
         <button className="plain" onClick={back}>Back</button>
       </Route>
@@ -73,6 +74,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           <Log order={order} live={!client.sandbox} />
         </div>
         <aside>
+          <Time order={order} />
           <Money order={order} />
           <Suspects order={order} />
           <Cost order={order} client={client} />
@@ -92,20 +94,38 @@ function Outcome({ order, client, mine, act, busy }) {
   useEffect(() => { client.reader.available(order.buyer).then(setFree) }, [client, order])
   const compensated = paid.reduce((sum, { v }) => sum + v, 0n)
   const buyerLoss = kept ? 0n : settled.args.paidByParty[PARTY.Buyer]
+  // The price leaves the escrow, and whoever is at fault pays the person who lost.
+  const loser = kept ? PARTY.Buyer : PARTY.Seller
+  const rows = [
+    { from: 'Escrow', to: partyName(kept ? PARTY.Seller : PARTY.Buyer), amount: order.price - buyerLoss },
+    { from: 'Escrow', to: 'Seller', amount: buyerLoss },
+    ...paid.filter(({ i }) => i !== PARTY.Buyer && i !== loser).map(({ i, v }) => ({ from: `${partyName(i)}'s deposit`, to: partyName(loser), amount: v })),
+  ].filter(({ amount }) => amount > 0n)
   return (
     <section className="panel outcome">
       <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : order.condition === 3 ? 'The buyer is refunded' : 'Nobody owes anything'}</h2>
-      <ul>
-        {paid.map(({ i, v }) => <li key={i}><strong>{partyName(i)}</strong> pays <b><Count value={Number(v)} show={(n) => rupees(BigInt(n))} /></b> {i === PARTY.Buyer ? 'out of the refund' : 'from the bond'}</li>)}
-        <li><strong>Buyer</strong> {kept ? <>keeps the item{compensated > 0n && <> and receives {rupees(compensated)}</>}</> : <>is refunded <b><Count value={Number(order.price - buyerLoss)} show={(n) => rupees(BigInt(n))} /></b></>}</li>
-        <li><strong>Seller</strong> {kept ? <>receives the full {rupees(order.price)}</> : compensated > 0n ? <>receives {rupees(compensated)} for the loss</> : order.condition === 3 ? <>is paid nothing, because the item was not what they sold</> : <>has the item back</>}</li>
-      </ul>
+      <Payments rows={rows} show={(v) => <Count value={Number(v)} show={(n) => rupees(BigInt(n))} />} />
+      {!kept && !compensated && <p>{order.condition === 3 ? 'The seller is paid nothing, because the item was not what they sold.' : 'The seller has the item back.'}</p>}
       <p>No platform approved this. The contract paid it out of the money already locked.</p>
       {mine && free > 0n && (
         <button data-guide="withdraw" className="go" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
           {busy ?? `Withdraw the buyer's balance, ${rupees(free)}`}
         </button>
       )}
+    </section>
+  )
+}
+
+/** Whose turn it is, and how long they have. */
+function Time({ order }) {
+  if (![S.Outbound, S.Delivered, S.Returning, S.Returned, S.Disputed].includes(order.status)) return null
+  const stopped = order.status === S.Disputed
+  return (
+    <section className="panel">
+      <h2>{order.status === S.Delivered ? 'Return window' : 'The clock'}</h2>
+      <Clock now={order.now} deadline={order.deadline} span={order.status === S.Delivered ? RETURN_WINDOW : LEG_TIMEOUT} stopped={stopped}>
+        {stopped ? 'It runs on when the jury has decided.' : order.status === S.Delivered ? 'Then the seller is paid in full.' : `The ${partyName(holderAt(order.nextLeg)).toLowerCase()} has the item and must move it on.`}
+      </Clock>
     </section>
   )
 }

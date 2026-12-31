@@ -19,6 +19,8 @@ flowchart LR
 
 The four modules on the right are abstract contracts that `CustodyEscrow` inherits, so there is one deployment and one address.
 
+One optional contract stands beside it. `InsuredCourier` is a courier account with two keys: an insurer deploys it and pays its bond, and the courier signs scans with a passkey on their own device. The escrow checks that signature through ERC-1271, with the P-256 curve that phones use. The insurer can add to the bond, take back money that no order has locked, and report a hidden problem for the courier. It cannot sign a scan. The courier cannot move money.
+
 ## Life of an order
 
 ```mermaid
@@ -149,10 +151,11 @@ On Ethereum mainnet this would cost too much for ordinary parcels. The prototype
 - **Leaving the jury can be delayed.** Jurors cannot leave while a draw is due, so somebody who keeps paying for small disputes can hold them up. Anyone can make the draw, which clears it.
 - **Block proposers** have slight influence over the block hash used for the draw.
 - **Track records can be padded** with fake orders. The floor of 1 loss in 200 limits the gain, and it costs gas and locked capital, but a real launch should count only orders from verified firms.
-- **Bonds tie up capital.** Each firm locks 115% of the price until the order closes. Insurers or pooled bonds would be needed at scale.
+- **Bonds tie up capital.** Each firm locks 115% of the price until the order closes. Insurers or pooled bonds would be needed at scale. The app shows this for the courier only, with your test account as the insurer.
+- **A passkey belongs to one web address.** Keys made on this site work only on this site, and a lost passkey needs a new courier account. An open order keeps the account it was listed with.
 - **One fixed route**: one warehouse and one courier, the same both ways.
 - **Test money only.** The contract is not audited.
 
 ## Next
 
-A fresh code from the chain inside every photo, so that an old photo is harder to pass off as new. Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, pooled bonds backed by insurers, and routes with several couriers.
+A fresh code from the chain inside every photo, so that an old photo is harder to pass off as new. Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, insurers for sellers and warehouses too, a smaller bond for a seller who waits for the full payment, track records weighed by value, and routes with several couriers.

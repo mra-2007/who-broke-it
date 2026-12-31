@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Wallet, formatEther, isAddress, isHexString, parseEther, toQuantity } from 'ethers'
 import { CODE, Client, explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
+import { publishSource } from '../chain/source.js'
 import { Count } from './parts.jsx'
 import { Label } from './Stage.jsx'
 
@@ -11,23 +12,6 @@ const FAUCETS = [
   ['QuickNode', 'https://faucet.quicknode.com/ethereum/sepolia'],
 ]
 const NEEDED = parseEther('0.03')
-
-/** Publishes the source on Sourcify, so that explorers can show it. */
-async function publishSource(address, txHash) {
-  const { compilerVersion, stdJsonInput } = await fetch('./verify-input.json').then((r) => r.json())
-  const res = await fetch(`https://sourcify.dev/server/v2/verify/${SEPOLIA.chainId}/${address}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      stdJsonInput,
-      compilerVersion,
-      contractIdentifier: 'contracts/src/CustodyEscrow.sol:CustodyEscrow',
-      ...(txHash ? { creationTransactionHash: txHash } : {}),
-    }),
-  })
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok && body.customCode !== 'already_verified') throw new Error(body.message ?? `Sourcify answered ${res.status}`)
-}
 
 export function Setup({ client, store, reconnect, done }) {
   const [key, setKey] = useState(store.get('operator'))

@@ -21,13 +21,16 @@ writeFileSync(join(dest, 'Batch.json'), JSON.stringify({ abi: batch.abi, code: b
 const infos = readdirSync(join(out, 'build-info')).map((f) => JSON.parse(readFileSync(join(out, 'build-info', f))))
 const info = infos.find((i) => i.input?.sources?.['contracts/src/CustodyEscrow.sol'])
 if (!info) throw new Error('No build info. Run: forge build --skip test --build-info --force')
-const { metadata } = JSON.parse(readFileSync(join(out, 'CustodyEscrow.sol/CustodyEscrow.json')))
-const compilerVersion = metadata.compiler.version
 const { language, settings } = info.input
-// Only the files that the escrow needs, so that other contracts cannot change its verification input.
-const sources = Object.fromEntries(Object.keys(metadata.sources).sort().map((name) => [name, info.input.sources[name]]))
-writeFileSync(
-  join(root, 'web/public/verify-input.json'),
-  JSON.stringify({ compilerVersion, stdJsonInput: { language, sources, settings } }),
-)
+let compilerVersion
+for (const [name, file] of [['CustodyEscrow', 'verify-input'], ['InsuredCourier', 'verify-InsuredCourier']]) {
+  const { metadata } = JSON.parse(readFileSync(join(out, `${name}.sol/${name}.json`)))
+  compilerVersion = metadata.compiler.version
+  // Only the files that this contract needs, so that other contracts cannot change its verification input.
+  const sources = Object.fromEntries(Object.keys(metadata.sources).sort().map((path) => [path, info.input.sources[path]]))
+  writeFileSync(
+    join(root, `web/public/${file}.json`),
+    JSON.stringify({ compilerVersion, stdJsonInput: { language, sources, settings } }),
+  )
+}
 console.log('Exported ABI, bytecode and verification input. solc', compilerVersion)

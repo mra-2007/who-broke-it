@@ -35,9 +35,9 @@ export function Detective({ order }) {
     <section className="panel">
       <h2>AI detective</h2>
       <p>It compares every photo with the first one and finds where the damage first shows.</p>
-      <div className="film">
+      <div className="film" data-checking={at !== null}>
         {steps.map((s, i) => (
-          <figure key={i} data-state={stateOf(i)}>
+          <figure key={i} data-state={stateOf(i)} data-now={at === i}>
             <span className="marked" data-scanning={at === i}>
               <img src={s.photo} alt="" />
               {result?.findings[i]?.spots.map((b, k) => <i key={k} className="spot" style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }} />)}

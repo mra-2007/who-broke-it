@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Wallet, isAddress, parseEther } from 'ethers'
 import { CODE, Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
@@ -11,6 +12,7 @@ import { Guide } from './ui/Guide.jsx'
 import { Home } from './ui/Home.jsx'
 import { RolePage } from './ui/RolePage.jsx'
 import { Setup } from './ui/Setup.jsx'
+import { calm } from './scene/writing.jsx'
 import { createOffers } from './offers.js'
 import { ROLES } from './roles.js'
 
@@ -142,12 +144,18 @@ export function App() {
 
   /** Opens a page and gives it its own step in the browser's history. */
   const go = (next, nextMode = mode) => {
-    setOpening(0)
-    history.pushState(null, '', linkTo(nextMode, next))
-    setError(null)
-    setMode(nextMode)
-    setView(next)
-    scrollTo(0, 0)
+    const swap = () => {
+      setOpening(0)
+      history.pushState(null, '', linkTo(nextMode, next))
+      setError(null)
+      setMode(nextMode)
+      setView(next)
+      scrollTo(0, 0)
+    }
+    if (!document.startViewTransition || calm()) return swap()
+    // One page fades into the next. A second click may cut this short, which is fine.
+    const change = document.startViewTransition(() => flushSync(swap))
+    for (const step of [change.ready, change.finished]) step.catch(() => {})
   }
   const home = () => go({ page: 'home' })
   const enter = (role, orderId = null) => go({ page: 'role', role, orderId })

@@ -119,6 +119,26 @@ function TryTheAi() {
   const [cut, setCut] = useState(50)
   const [state, setState] = useState('idle')
   const [report, setReport] = useState(null)
+  const photo = useRef(null)
+  const touched = useRef(false)
+  // The first time the photo comes into view, the divider moves on its own to show that it can.
+  useEffect(() => {
+    if (calm()) return
+    let frame = 0
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      seen.disconnect()
+      const start = performance.now()
+      frame = requestAnimationFrame(function step(t) {
+        const k = Math.min(1, Math.max(0, (t - start) / 1900))
+        if (touched.current) return
+        setCut(50 + 42 * Math.cos(k * Math.PI * 1.5) * (1 - k))
+        if (k < 1) frame = requestAnimationFrame(step)
+      })
+    }, { threshold: 0.6 })
+    seen.observe(photo.current)
+    return () => { seen.disconnect(); cancelAnimationFrame(frame) }
+  }, [])
   const run = async () => {
     setState('scanning')
     setReport(null)
@@ -131,12 +151,12 @@ function TryTheAi() {
   }
   return (
     <section className="wide split-view">
-      <div className="slider" data-scanning={state === 'scanning'}>
+      <div className="slider" ref={photo} data-scanning={state === 'scanning'}>
         <img src="./samples/cup.jpg" alt="Cup and saucer before sealing" />
         <img src="./samples/cup-cracked.jpg" alt="The same cup and saucer after delivery" style={{ clipPath: `inset(0 0 0 ${cut}%)` }} />
         {report?.spots.map((s, i) => <i key={i} className="spot" style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, height: `${s.h}%` }} />)}
         <span className="cut" style={{ left: `${cut}%` }} />
-        <input type="range" min="0" max="100" value={cut} onChange={(e) => setCut(Number(e.target.value))} aria-label="Slide between the two photos" />
+        <input type="range" min="0" max="100" value={cut} onChange={(e) => { touched.current = true; setCut(Number(e.target.value)) }} aria-label="Slide between the two photos" />
       </div>
       <div>
         <WrittenHeading>AI spots what changed</WrittenHeading>

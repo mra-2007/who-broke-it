@@ -78,7 +78,7 @@ Each item carries an NFC chip that holds its own private key, such as the [Arx H
 
 ### Couriers who should not hold money
 
-A delivery worker should not need a wallet or 115% of the price. [`InsuredCourier.sol`](contracts/src/InsuredCourier.sol) is a courier account with two keys: an insurer posts the bond, and the worker signs scans with a passkey, which is a fingerprint, face or PIN on their own phone. The escrow accepts it as it is, through ERC-1271. It is written and tested with four Foundry tests, but it is **not connected to the app yet**. We would start with phones and laptops, where one loss costs more than the cover.
+A delivery worker should not need a wallet or 115% of the price. [`InsuredCourier.sol`](contracts/src/InsuredCourier.sol) is a courier account with two keys: an insurer posts the bond, and the worker signs scans with a passkey, which is a fingerprint, face or PIN on their own phone. The escrow accepts it as it is, through ERC-1271. To try it, open the **Courier** page and press **Turn on fingerprint signing**. The next item that is listed goes to that account. In the demo your test account plays the insurer. We would start with phones and laptops, where one loss costs more than the cover.
 
 | If this lies | What happens |
 |---|---|
@@ -106,7 +106,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
 npm install
-npm run test:contracts   # NN Foundry tests, five of them fuzz tests
+npm run test:contracts   # 68 Foundry tests, five of them fuzz tests
 npm run test:web         # the app's client on the in-page chain, and the AI photo check
 npm run dev              # open the printed address
 ```
@@ -127,8 +127,9 @@ contracts/src/ItemRegistry.sol    item passports
 contracts/src/Vault.sol           balances and withdrawals
 contracts/src/InsuredCourier.sol  optional courier account: insurer's bond, worker's passkey
 contracts/test/                   Foundry tests
-web/src/chain/                    client, network, in-page chain, private evidence
+web/src/chain/                    client, network, in-page chain, passkeys, private evidence
 web/src/ai/                       photo check: model, alignment, comparison
+web/src/scene/                    the 3D parcel
 web/src/ui/                       the app
 docs/ARCHITECTURE.md              design, money flow, security, privacy, cost, limits
 ```

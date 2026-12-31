@@ -147,6 +147,8 @@ function makeCup() {
   return { group, drink }
 }
 
+let known = Infinity // the sharpness this device could keep up with, so that the next page starts with it
+
 /** @param names one per portal */
 export function createFilm(canvas, { names }) {
   const still = calm()
@@ -156,7 +158,7 @@ export function createFilm(canvas, { names }) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
-  let sharpness = Math.min(devicePixelRatio, 1.6)
+  let sharpness = Math.min(devicePixelRatio, 1.6, known)
 
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog(NIGHT, 7, 25)
@@ -229,7 +231,7 @@ export function createFilm(canvas, { names }) {
     group.add(bar, glow, plate)
     group.position.x = x(i) + 1.55
     scene.add(group)
-    return { light, spill, plate: plate.material, level: 0, tint: new THREE.Color(WARM) }
+    return { light, spill, plate: plate.material, level: 0, flash: 0, tint: new THREE.Color(WARM) }
   })
   const lamps = [0, 1].map(() => { const l = new THREE.PointLight(WARM, 0, 7, 1.8); scene.add(l); return l })
 
@@ -253,7 +255,7 @@ export function createFilm(canvas, { names }) {
   const whole = new THREE.Group()
   const body = new THREE.Mesh(new RoundedBoxGeometry(BOX.w, BOX.h, BOX.d, 5, 0.028), card)
   body.position.y = BOX.h / 2
-  const film = new THREE.MeshPhysicalMaterial({ color: 0xe8a400, roughness: 0.34, envMapIntensity: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.22, bumpMap: relief, bumpScale: 0.35 })
+  const film = new THREE.MeshPhysicalMaterial({ color: 0xe8a400, roughness: 0.34, envMapIntensity: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.22, emissive: 0xffa300, emissiveIntensity: 0, bumpMap: relief, bumpScale: 0.35 })
   const strip = (w, h, d, at) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.002), film); m.position.set(...at); m.receiveShadow = true; whole.add(m) }
   strip(BOX.w + 0.008, 0.006, 0.2, [0, BOX.h + 0.001, 0])
   for (const side of [-1, 1]) strip(0.006, 0.3, 0.2, [side * (BOX.w / 2 + 0.001), BOX.h - 0.15, 0])
@@ -271,6 +273,15 @@ export function createFilm(canvas, { names }) {
   parcel.rotation.y = -0.24
   scene.add(parcel)
 
+  // A sheet of light that passes through the parcel while a scan is being signed.
+  const laser = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(BOX.w + 0.06, 0.012, BOX.d + 0.06), laser)
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), new THREE.MeshBasicMaterial({ map: haloMap, color: 0xffc46a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+  wash.rotation.x = -Math.PI / 2
+  sheet.add(wash)
+  parcel.add(sheet)
+
+  let scan = 0, stamp = 0
   let state = { at: 0, bad: [], mode: 'whole', shot: 'page', shift: 0.17 }
   let shake = 0, slow = 1, drop = 0, age = 0, power = still ? 1 : 0
   const pointer = new THREE.Vector2(), sway = new THREE.Vector2()
@@ -322,6 +333,7 @@ export function createFilm(canvas, { names }) {
 
   function set(next) {
     const before = state.mode
+    if (next.at !== undefined && next.at !== state.at) stamp = 1
     state = { ...state, ...next }
     if (state.mode === 'broken' && !remains.visible) shatter()
     if (state.mode !== 'broken' && before === 'broken') { remains.visible = false; whole.visible = true; drop = still ? 0 : 1.6 }
@@ -345,7 +357,18 @@ export function createFilm(canvas, { names }) {
     const t = clock.elapsedTime
     const goal = x(state.at) - 0.55 // clear of the next gate, which would hide it
     if (px === null || jump) px = goal
+    const was = px
     px += (goal - px) * Math.min(1, dt * 3)
+    parcel.rotation.z = (px - was) / (dt || 1) * -0.006 // it leans back as it speeds up
+    portals.forEach((p, i) => { const gate = x(i) + 1.55; if ((was < gate) !== (px < gate)) p.flash = 1 })
+    // Freshly signed: the tape lights up.
+    stamp = Math.max(0, stamp - dt * 0.8)
+    film.emissiveIntensity = stamp * stamp * 1.6
+    scan += ((state.scan && whole.visible ? 1 : 0) - scan) * Math.min(1, dt * 7)
+    sheet.visible = scan > 0.02 && !still
+    laser.opacity = scan * 0.95
+    wash.material.opacity = scan * 0.5
+    sheet.position.y = BOX.h * (0.5 - 0.5 * Math.cos(t * 3.4))
     parcel.position.x = px
     drop = Math.max(0, drop - dt * 4.2)
     parcel.position.y = state.mode === 'gone' ? Math.max(-4, parcel.position.y - dt * 3) : drop * drop * 0.5
@@ -356,7 +379,8 @@ export function createFilm(canvas, { names }) {
       const bad = state.bad.includes(i)
       const lit = bad ? 1 : i <= Math.round(state.at) ? 0.85 : 0.16
       const on = Math.min(1, Math.max(0, power * (names.length + 1) - i)) // the hall lights up gate by gate
-      p.level += (lit * on - p.level) * (jump ? 1 : Math.min(1, dt * 7))
+      p.flash = Math.max(0, p.flash - dt * 1.5)
+      p.level += (lit * on + p.flash * 1.3 - p.level) * (jump ? 1 : Math.min(1, dt * 7))
       p.tint.lerp(v2(bad ? RED : WARM), jump ? 1 : Math.min(1, dt * 6))
       p.light.color.copy(p.tint).multiplyScalar(0.05 + p.level * 1.02)
       p.spill.color.copy(p.tint).multiplyScalar(p.level * 0.55)
@@ -381,8 +405,8 @@ export function createFilm(canvas, { names }) {
     eye.set(px + a * far + sway.x * 0.45, b * (wide ? 1 : 1.15) - sway.y * 0.25 + Math.sin(t * 0.35) * 0.03, c * far)
     aim.set(px, 0.62, 0)
     if (jump || camera.position.lengthSq() === 0) { camera.position.copy(eye); look.copy(aim) }
-    camera.position.lerp(eye, Math.min(1, dt * 2.4))
-    look.lerp(aim, Math.min(1, dt * 3.4))
+    camera.position.lerp(eye, Math.min(1, dt * 5))
+    look.lerp(aim, Math.min(1, dt * 6))
     shake = Math.max(0, shake - dt * 2.4)
     const rough = shake * shake * 0.05
     camera.position.x += (Math.random() - 0.5) * rough
@@ -416,6 +440,7 @@ export function createFilm(canvas, { names }) {
         if (sharpness > 1) { sharpness = 1; resize() }
         else if (sharpness > 0.75) { sharpness = 0.75; resize() }
         else if (key.castShadow) key.castShadow = false
+        known = sharpness
       }
       seen = spent = 0
     }
@@ -433,6 +458,8 @@ export function createFilm(canvas, { names }) {
 
   return {
     set,
+    /** Puts the parcel at a stop at once, so that it can travel from there. */
+    place(at) { px = x(Math.min(at, names.length - 1)) - 0.55 },
     /** Skips the moment in which the lights come on gate by gate. */
     lit() { power = 1 },
     dispose() {

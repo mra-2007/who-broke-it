@@ -16,7 +16,7 @@
 
 **What if the buyer breaks it and lies?** If the box was opened together at the door, everyone before the buyer is clear, and the buyer is the only suspect. If it was delivered sealed, the contract cannot tell a lying buyer from an honest one, and the firms may share the loss. So costly items should only be handed over opened. The app shows each firm that risk in rupees before it signs.
 
-**Who can afford a 115% deposit?** Not a delivery worker, and not a small seller on every order. An insurer or a logistics firm should post it. We wrote and tested a courier account where the insurer's money is the bond and the worker signs with a passkey. It is not connected to the app yet. We would start with phones and laptops.
+**Who can afford a 115% deposit?** Not a delivery worker, and not a small seller on every order. An insurer or a logistics firm should post it. The app has a courier account where the insurer's money is the bond and the worker signs with a passkey, which is a fingerprint, face or PIN. It is a separate small contract, and the escrow did not need to change for it. In the demo your own test account plays the insurer. We would start with phones and laptops.
 
 **Do sellers really get paid earlier?** Only partly. The contract releases 50% or 90% at delivery, but the seller's own bond stays locked until the order closes. It helps when an insurer posts the bond, or when the buyer closes the order at the door. A next step is a smaller bond for a seller who waits for the full payment.
 

@@ -5,10 +5,10 @@ import { calm } from '../scene/writing.jsx'
 const STOPS = ['Seller', 'Warehouse', 'Courier', 'Buyer']
 
 /** The top of a page: its title over the scene. The parcel stands with whoever has it now. */
-export function Stage({ title, children, names = STOPS, at = 0, bad = [], mode = 'whole', foot }) {
+export function Stage({ title, children, names = STOPS, at = 0, bad = [], mode = 'whole', scan = false, foot }) {
   return (
     <header className="stage">
-      <Film className="stage-canvas" names={names} at={at} bad={bad} mode={mode} />
+      <Film className="stage-canvas" names={names} at={at} bad={bad} mode={mode} scan={scan} />
       <div className="stage-text"><h1>{title}</h1>{children}</div>
       {foot}
     </header>

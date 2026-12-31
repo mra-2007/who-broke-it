@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { photoWarning } from '../ai/photoCheck.js'
 import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { CONDITIONS, PARTIES, ROUTE, partyName, rupees, seen } from '../domain.js'
+import { Scribble, Tick } from './motion.jsx'
 import { FINDINGS, PhotoCheck } from './PhotoCheck.jsx'
 
 const SAMPLES = [['cup.jpg', 'good cup'], ['cup-cracked.jpg', 'cracked saucer'], ['brick.jpg', 'brick']]
@@ -38,7 +39,7 @@ export function Signatures({ leg, signed }) {
   return (
     <ul className="signatures" aria-label="Signatures">
       {boxes.map((name, i) => (
-        <li key={name} data-signed={Boolean(signed[i])}><span>{name}</span>{signed[i] ? <b style={{ '--i': i }}>Signed</b> : <em>Not signed</em>}</li>
+        <li key={name} data-signed={Boolean(signed[i])}><span>{name}</span>{signed[i] ? <b style={{ '--i': i }}><span>Signed</span>{i < 2 ? <Scribble i={i} /> : <span className="tap" aria-hidden="true"><i /><i /><i /></span>}<Tick /></b> : <em>Not signed</em>}</li>
       ))}
     </ul>
   )

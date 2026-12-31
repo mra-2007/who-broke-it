@@ -16,6 +16,7 @@ Record the browser at 1280 by 800 or larger. Use the **Sepolia testnet** tab for
 | 2:15 | Click a **Transaction** link | "This is all on Sepolia." If you have time, scan the item's QR label with a phone and show its history page. |
 | 2:25 | Practice, **A brick in the return** | "It protects sellers too. This buyer sends back a brick. The scale shows the box is 510 grams lighter at the buyer's door, so the clue points to the buyer. The courier and warehouse are cleared." |
 | 2:50 | Practice, **Another seller's unit** (optional) | "The same rules answer for mixed stock and fakes. The courier opens the box, finds the wrong unit, and the warehouse pays." |
+| 2:55 | **Courier** page, press **Turn on fingerprint signing** (optional) | "A delivery worker should not need a wallet. They sign with a fingerprint, and an insurer pays the deposit." |
 | 3:00 | **Try to cheat**, press three tricks | "Now I run the company. In an ordinary database I can edit anything. Here I forge a signature, take the deposit back and bribe a juror, and the contract refuses each time." |
 | 3:20 | Architecture diagram | "One contract holds the bonds, the jury pool, track records and item passports. It has no owner and no admin key. Photos stay on the device, and only a salted hash goes on chain." |
 | 3:40 | Limits in the docs | "It has limits. Jurors can be bribed, and an honest firm can pay a small share when there is no clue. We chose that over inventing a culprit." |

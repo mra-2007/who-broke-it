@@ -1,3 +1,4 @@
+import { Scribble, Tick } from './motion.jsx'
 import { Stage } from './Stage.jsx'
 import { LEG_NAMES, ROUTE, S, partyName, seen } from '../domain.js'
 
@@ -25,12 +26,12 @@ function readRoute(order) {
   return { pieces, scans, bad, settled, lostOnTheWay }
 }
 
-export function Route({ order, title, children }) {
+export function Route({ order, title, scan, children }) {
   const { pieces, scans, bad, settled, lostOnTheWay } = readRoute(order)
   const mode = order.condition === 3 ? 'gone' : bad.length || order.condition === 2 ? 'broken' : 'whole'
   return (
     <>
-      <Stage title={title} names={pieces.map(partyName)} at={order.nextLeg} bad={bad} mode={mode}>{children}</Stage>
+      <Stage title={title} names={pieces.map(partyName)} at={order.nextLeg} bad={bad} mode={mode} scan={scan}>{children}</Stage>
       <ol className="route" style={{ '--pieces': pieces.length }} aria-label="Who held the item">
         {pieces.map((party, i) => {
           const here = !settled && i === order.nextLeg
@@ -39,7 +40,7 @@ export function Route({ order, title, children }) {
             <li key={i} data-reached={i <= order.nextLeg} data-here={here} data-torn={bad.includes(i)}>
               <span className="who">{partyName(party)}</span>
               <span className="scan">
-                {scan ? <><b data-c={Number(scan.condition)}>{seen(scan)}</b> {LEG_NAMES[i]}</> : here ? 'Has it now' : settled && i === order.nextLeg ? (lostOnTheWay ? 'Lost here' : 'Ended here') : ''}
+                {scan ? <><b data-c={Number(scan.condition)}>{seen(scan)}</b> {LEG_NAMES[i]}<span className="signed" title="Signed by the giver, the receiver and the chip"><Scribble i={party} /><Scribble i={pieces[i + 1] ?? 0} /><Tick /></span></> : here ? 'Has it now' : settled && i === order.nextLeg ? (lostOnTheWay ? 'Lost here' : 'Ended here') : ''}
               </span>
             </li>
           )

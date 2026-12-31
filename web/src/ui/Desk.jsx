@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
+import { Reel } from './motion.jsx'
 import { Claim } from './Claim.jsx'
 import { Conditions, Evidence, ScanForm, Signatures, useEvidence } from './parts.jsx'
 import {
@@ -15,12 +16,12 @@ function Seats({ pool, drawn, spinning = false }) {
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     if (!spinning) return
-    const timer = setInterval(() => setTurn((n) => n + 1), 90)
+    const timer = setInterval(() => setTurn((n) => n + 1), 75)
     return () => clearInterval(timer)
   }, [spinning])
   return (
     <ul className="seats" data-spinning={spinning}>
-      {[0, 1, 2].map((i) => <li key={i} style={{ '--i': i }} data-drawn={Boolean(drawn[i])}>{drawn[i] ?? (spinning ? pool[(turn + i * 2) % pool.length] : '?')}</li>)}
+      {[0, 1, 2].map((i) => (drawn[i] ? <Reel key={`d${i}`} name={drawn[i]} pool={pool} i={i} /> : <li key={i} data-drawn="false"><span key={turn}>{spinning ? pool[(turn + i * 2) % pool.length] : '?'}</span></li>))}
     </ul>
   )
 }

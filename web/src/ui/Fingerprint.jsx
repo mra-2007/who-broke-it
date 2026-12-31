@@ -1,4 +1,5 @@
 import { createPasskey, passkeysWork } from '../chain/passkey.js'
+import { publishSource } from '../chain/source.js'
 import { PARTY, PRICE_WEI, rupees } from '../domain.js'
 
 /** Lets the courier sign with their own device, while an insurer pays the deposit. */
@@ -10,20 +11,20 @@ export function Fingerprint({ client, book, act, busy }) {
   const keep = () => book.couriers.save([...client.couriers.keys()].filter((a) => client.isInsured(a)).map((address) => ({
     address, passkey: client.couriers.get(address).passkey, active: address === client.roles[PARTY.Courier].address,
   })))
+  const hire = async (passkey) => {
+    book.passkey.set(passkey)
+    const address = await client.hireInsured(passkey)
+    if (!client.sandbox) publishSource(address, null, 'InsuredCourier').catch(() => {}) // the account works without it
+    return address
+  }
   const turnOn = () => act('Making your key', async () => {
     let address = [...client.couriers.keys()].filter((a) => client.isInsured(a)).at(-1)
-    if (!address) {
-      const passkey = book.passkey.get() ?? await createPasskey()
-      book.passkey.set(passkey)
-      address = await client.hireInsured(passkey)
-    }
+    address ??= await hire(book.passkey.get() ?? await createPasskey())
     client.useCourier(address)
     keep()
   })
   const startAgain = () => act('Making a new key', async () => {
-    const passkey = await createPasskey()
-    book.passkey.set(passkey)
-    client.useCourier(await client.hireInsured(passkey))
+    client.useCourier(await hire(await createPasskey()))
     keep()
   })
   const turnOff = () => act('Switching back', async () => { client.useCourier(client.simpleCourier.address); keep() })

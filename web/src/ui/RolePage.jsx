@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { explainError } from '../chain/client.js'
-import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, holderAt, partyName, rupees } from '../domain.js'
+import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, RETURN_WINDOW, ROUTE, S, STATUS, holderAt, partyName, rupees } from '../domain.js'
 import { JURY, acceptAll, acceptAndKeep, acceptOffer, makeOffer, nextTask } from '../offers.js'
 import { shareAfter } from '../risk.js'
 import { ROLES } from '../roles.js'
+import { Clock, Drift, Scribble, Tick } from './motion.jsx'
 import { Label, Mini, Stage } from './Stage.jsx'
 import { Fingerprint } from './Fingerprint.jsx'
 import { Jury, Report, Settle } from './Desk.jsx'
@@ -90,8 +91,8 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
   const hurt = Boolean(scene) && (scene.condition > 1 || scene.status === S.Disputed)
   const money = state.account && (
           <dl className="money">
-            <div><dt>Free</dt><dd><Count value={Number(state.account.available)} show={(n) => rupees(BigInt(n))} /></dd></div>
-            <div><dt>Locked as deposit</dt><dd><Count value={Number(state.account.locked)} show={(n) => rupees(BigInt(n))} /></dd></div>
+            <div><dt>Free</dt><dd><Count value={Number(state.account.available)} show={(n) => rupees(BigInt(n))} /><Drift value={Number(state.account.available)} show={(n) => rupees(BigInt(n))} /></dd></div>
+            <div><dt>Locked as deposit</dt><dd><Count value={Number(state.account.locked)} show={(n) => rupees(BigInt(n))} /><Drift value={Number(state.account.locked)} show={(n) => rupees(BigInt(n))} /></dd></div>
             {me !== PARTY.Buyer && <div><dt>Track record</dt><dd>{state.account.blame.toFixed(1)} <small>lost of {state.account.handled}</small></dd></div>}
           </dl>
         )
@@ -107,21 +108,21 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
   )
   return (
     <div className="page role-page">
-      <Stage title={role.name} at={scene ? holderAt(scene.nextLeg) : role.party ?? PARTY.Warehouse} bad={hurt ? [holderAt(scene.nextLeg)] : []} mode={hurt ? 'broken' : 'whole'} foot={money}>
+      <Stage title={role.name} at={scene ? holderAt(scene.nextLeg) : role.party ?? PARTY.Warehouse} bad={hurt ? [holderAt(scene.nextLeg)] : []} mode={hurt ? 'broken' : 'whole'} scan={Boolean(busy)} foot={money}>
         <p className="say">{role.pitch}</p>
       </Stage>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {note && <div className="baton" role="status"><p><b>Done.</b> {note}</p></div>}
+      {note && <div className="baton" role="status"><p><Tick /><b>Done.</b> {note}</p></div>}
       {after?.task && after.task.who !== me && (
         <div className="baton" role="status">
-          <p><b>Done.</b> Order {last} now waits for the {roleOf(after.task.who).name.toLowerCase()}.</p>
+          <p><Tick /><b>Done.</b> Order {last} now waits for the {roleOf(after.task.who).name.toLowerCase()}.</p>
           <button data-guide="next" className="go" onClick={() => enter(roleOf(after.task.who).id, last)}>Go to the {roleOf(after.task.who).name.toLowerCase()} page</button>
         </div>
       )}
-      {after?.task?.who === me && <div className="baton" role="status"><p><b>Recorded on the chain.</b> Order {last} is with you now.</p></div>}
+      {after?.task?.who === me && <div className="baton" role="status"><p><Tick /><b>Recorded on the chain.</b> Order {last} is with you now.</p><Scribble i={me} /></div>}
       {after && !after.task && (
-        <div className="baton" role="status"><p><b>Order {last} is closed.</b> Everyone has been paid.</p><button data-guide="paid" className="go" onClick={() => open(last)}>See who paid</button></div>
+        <div className="baton" role="status"><p><Tick /><b>Order {last} is closed.</b> Everyone has been paid.</p><button data-guide="paid" className="go" onClick={() => open(last)}>See who paid</button></div>
       )}
 
       {!current && listing}
@@ -317,7 +318,9 @@ function Choose(props) {
   return (
     <>
       <h2>Your cup is here</h2>
-      <p>You have until {new Date(props.order.deadline * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} to send it back. The rest of the seller's money stays locked until then.</p>
+      <Clock now={props.order.now} deadline={props.order.deadline} span={RETURN_WINDOW}>
+        You have until {new Date(props.order.deadline * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} to send it back. The rest of the seller's money stays locked until then.
+      </Clock>
       <div className="row">
         <button data-guide="choose" className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.close(props.order, props.me))}>{props.busy ?? 'Keep it'}</button>
         <button disabled={Boolean(props.busy)} onClick={() => setBack(true)}>Send it back</button>
