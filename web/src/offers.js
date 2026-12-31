@@ -1,0 +1,53 @@
+// A handover has two sides, on two pages. The giver signs what they see and leaves it as an offer.
+// The receiver signs the same scan, or answers with a different one. The chain only sees the result.
+import { PARTY, ROUTE, S, holderAt, partyName } from './domain.js'
+
+/** @param store `{ get(key), set(key, value) }`, kept in the browser for testnet orders */
+export function createOffers(store) {
+  const all = () => store.get('offers') ?? {}
+  return {
+    /** The open offer for the order's next handover, if there is one. */
+    get({ id, nextLeg, condition }) {
+      const offer = all()[id]
+      return offer && offer.leg === nextLeg && offer.scan.condition >= condition ? offer : null
+    },
+    put(id, offer) { store.set('offers', { ...all(), [id]: offer }) },
+  }
+}
+
+export async function makeOffer(client, { orderId, leg, scan, party }) {
+  return { leg, scan, by: party, sig: await client.signScan({ orderId, leg, scan }, client.roles[party]) }
+}
+
+/** The other side signs the same scan, the chip signs too, and the handover goes on the chain. */
+export async function acceptOffer(client, { orderId, offer, party, chip }) {
+  const { leg, scan } = offer
+  const [mine, tag] = await Promise.all([client.roles[party], chip].map((w) => client.signScan({ orderId, leg, scan }, w)))
+  const [giver, receiver] = ROUTE[leg][0] === party ? [mine, offer.sig] : [offer.sig, mine]
+  return client.submitHandover({ orderId, scan, sigs: { giver, receiver, tag } })
+}
+
+export const JURY = 'jury'
+
+/**
+ * What has to happen next on an order: `{ who, kind, text }`. `who` is a party, or JURY.
+ * Returns null once the order is closed.
+ */
+export function nextTask(order, offer, now) {
+  const { status, nextLeg } = order
+  if (status === S.Listed) return { who: PARTY.Buyer, kind: 'buy', text: 'For sale' }
+  if (status === S.Disputed) return { who: JURY, kind: 'jury', text: 'A hidden problem was reported. The jury has to decide.' }
+  if (status === S.Settled || status === S.Cancelled) return null
+  if (now > order.deadline) {
+    const owner = status === S.Delivered ? PARTY.Buyer : PARTY.Seller
+    return { who: owner, kind: 'expired', text: 'The clock ran out. Anyone can close this order now.' }
+  }
+  if (status === S.Returned) return { who: PARTY.Seller, kind: 'accept', text: 'The item is back. Check it, then close the order.' }
+  const [giver, receiver] = ROUTE[nextLeg]
+  if (offer) {
+    const who = offer.by === giver ? receiver : giver
+    return { who, kind: 'answer', text: `The ${partyName(offer.by).toLowerCase()} has signed. Do you see the same thing?` }
+  }
+  if (status === S.Delivered) return { who: PARTY.Buyer, kind: 'choose', text: 'Keep it, or send it back.' }
+  return { who: holderAt(nextLeg), kind: 'offer', text: `Hand it to the ${partyName(receiver).toLowerCase()}.` }
+}

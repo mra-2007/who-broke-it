@@ -1,15 +1,29 @@
 import { useEffect, useState } from 'react'
 import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
-import { readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { Claim } from './Claim.jsx'
-import { PhotoCheck } from './PhotoCheck.jsx'
+import { Conditions, Evidence, ScanForm, Signatures, useEvidence } from './parts.jsx'
 import {
-  CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
+  LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
 } from '../domain.js'
 
 const PROBLEMS = ['Damaged', 'Swapped for something else', 'Fake', 'Another seller\'s stock']
 const TAB_NAMES = { handover: 'Hand over', dispute: 'Report a problem', settle: 'Close the order', skip: 'Skip time' }
+
+/** Three seats. Names run past while the draw is on its way, then stop on the jurors. */
+function Seats({ pool, drawn, spinning = false }) {
+  const [turn, setTurn] = useState(0)
+  useEffect(() => {
+    if (!spinning) return
+    const timer = setInterval(() => setTurn((n) => n + 1), 90)
+    return () => clearInterval(timer)
+  }, [spinning])
+  return (
+    <ul className="seats" data-spinning={spinning}>
+      {[0, 1, 2].map((i) => <li key={i} style={{ '--i': i }} data-drawn={Boolean(drawn[i])}>{drawn[i] ?? (spinning ? pool[(turn + i * 2) % pool.length] : '?')}</li>)}
+    </ul>
+  )
+}
 
 /** The one place where the next thing happens. A story step only pre-fills it. */
 export function Desk({ order, step, client, chip, act, busy, onSkip }) {
@@ -42,70 +56,6 @@ export function Desk({ order, step, client, chip, act, busy, onSkip }) {
   )
 }
 
-/** The newest earlier evidence of this order that has a photo on this device. */
-function earlierPhoto(order) {
-  const hashes = order.history.map((e) => (e.name === 'HandedOver' ? e.args.scan.evidence : e.name === 'DisputeOpened' ? e.args.evidence : null))
-  for (const hash of hashes.reverse()) {
-    const photo = hash && readEvidence(hash)?.photo
-    if (photo) return { hash, photo }
-  }
-  return null
-}
-
-/** Note, photo and AI check of one step. `save` returns the hash that goes on the chain. */
-function useEvidence(order, step) {
-  const [note, setNote] = useState(step?.note ?? '')
-  const [photo, setPhoto] = useState('')
-  const [report, setReport] = useState(undefined)
-  const [failed, setFailed] = useState(false)
-  const [earlier] = useState(() => earlierPhoto(order))
-  const read = async (blob) => {
-    try {
-      setPhoto(await shrinkPhoto(blob))
-      setFailed(false)
-    } catch {
-      setFailed(true)
-    }
-  }
-  const sample = step?.photo
-  useEffect(() => {
-    if (sample) fetch(`./samples/${sample}`).then((r) => r.blob()).then(read).catch(() => setFailed(true))
-  }, [sample])
-  const comparing = Boolean(photo && earlier)
-  return {
-    note, setNote, photo, read, failed, sample, earlier, comparing, setReport,
-    pending: Boolean(sample && !photo && !failed) || (comparing && report === undefined),
-    save: (prefix = '') =>
-      saveEvidence({ note: prefix + note, photo, check: comparing && report ? { before: earlier.hash, report } : null }),
-  }
-}
-
-function Evidence({ evidence: e }) {
-  return (
-    <div className="evidence">
-      <label>Note<input value={e.note} onChange={(ev) => e.setNote(ev.target.value)} /></label>
-      <label>{e.sample ? 'Use your own photo' : 'Photo'}<input type="file" accept="image/*" onChange={(ev) => ev.target.files[0] && e.read(ev.target.files[0])} /></label>
-      {e.comparing ? <PhotoCheck before={e.earlier.photo} after={e.photo} onReport={e.setReport} /> : e.photo && <img src={e.photo} alt="Your evidence" />}
-      {e.failed && <p>That photo could not be read.</p>}
-      <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
-    </div>
-  )
-}
-
-function Conditions({ value, onChange, min, legend }) {
-  return (
-    <fieldset className="conditions">
-      <legend>{legend}</legend>
-      {CONDITIONS.map((c, i) => (
-        <label key={c.name} data-c={i}>
-          <input type="radio" name="condition" checked={value === i} disabled={i < min} onChange={() => onChange(i)} />
-          <strong>{c.name}</strong><span>{c.hint}</span>
-        </label>
-      ))}
-    </fieldset>
-  )
-}
-
 function Handover({ order, step, client, chip, act, busy }) {
   const leg = order.nextLeg
   const [giver, receiver] = ROUTE[leg]
@@ -114,47 +64,40 @@ function Handover({ order, step, client, chip, act, busy }) {
   }
   const [scan, setScan] = useState({ ...start, condition: Math.max(start.condition, order.condition) })
   const evidence = useEvidence(order, step)
-  const set = (patch) => setScan({ ...scan, ...patch })
   const run = (withChip) => () =>
     act('Signing and sending', () =>
       client.handover({ orderId: order.id, leg, scan: { ...scan, evidence: evidence.save() }, chip: withChip }))
   return (
     <>
       <h2>{LEG_NAMES[leg]}: {partyName(giver).toLowerCase()} to {partyName(receiver).toLowerCase()}</h2>
-      <Conditions legend="What do both of them see?" value={scan.condition} min={order.condition} onChange={(condition) => set({ condition })} />
-      <div className="checks">
-        <label><input type="checkbox" checked={scan.sealIntact} onChange={(e) => set({ sealIntact: e.target.checked })} /> Seal is whole</label>
-        <label><input type="checkbox" checked={scan.opened} onChange={(e) => set({ opened: e.target.checked })} /> Box was opened and checked</label>
-        <label>Weight in grams <input type="number" min="1" max="100000" value={scan.weightGrams} onChange={(e) => set({ weightGrams: Math.max(0, Math.min(100000, Math.round(Number(e.target.value)))) })} /></label>
-      </div>
-      <Evidence evidence={evidence} />
-      {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
-        <p><strong>Open it together: the seller gets 90% now. Leave it sealed: 50% now.</strong></p>
-      )}
-      {scan.condition > order.condition && <p className="warn">Signing this makes the {partyName(giver).toLowerCase()} liable, because the item got worse while they had it.</p>}
+      <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend="What do both of them see?" />
+      <Signatures leg={leg} signed={busy ? [1, 1, 1] : []} />
       <div className="row">
         <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={run(chip)}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign and hand over')}</button>
         <button className="plain" disabled={Boolean(busy)} onClick={run(client.makeChip('a copied sticker'))}>Try it with a copied tag</button>
       </div>
-      <p>Three signatures are needed: {partyName(giver).toLowerCase()}, {partyName(receiver).toLowerCase()} and the chip in the item. The chip is simulated in this demo.</p>
+      <p>All three signatures are needed. The chip is simulated in this demo.</p>
     </>
   )
 }
 
-function Report({ order, step, client, act, busy }) {
+/** @param as set when one person reports from their own page */
+export function Report({ order, step, client, act, busy, as }) {
   const free = PARTIES.map((_, i) => i).filter((i) => !(order.dispute.claimedBy & (1 << i)))
-  const [by, setBy] = useState(step?.by ?? (free.includes(holderAt(order.nextLeg)) ? holderAt(order.nextLeg) : free[0]))
+  const [by, setBy] = useState(as ?? step?.by ?? (free.includes(holderAt(order.nextLeg)) ? holderAt(order.nextLeg) : free[0]))
   const evidence = useEvidence(order, step)
   const [problem, setProblem] = useState(step?.problem ?? 0)
-  if (!free.length) return <p>Everyone has already used their one report on this order.</p>
+  if (!free.length || (as !== undefined && !free.includes(as))) return <p>The one report allowed on this order is already used.</p>
   return (
     <>
       <h2>Something is wrong that the scans do not show</h2>
-      <label className="field">Who is reporting?
-        <select value={by} onChange={(e) => setBy(Number(e.target.value))}>
-          {free.map((i) => <option key={i} value={i}>{partyName(i)}</option>)}
-        </select>
-      </label>
+      {as === undefined && (
+        <label className="field">Who is reporting?
+          <select value={by} onChange={(e) => setBy(Number(e.target.value))}>
+            {free.map((i) => <option key={i} value={i}>{partyName(i)}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field">What is wrong?
         <select value={problem} onChange={(e) => setProblem(Number(e.target.value))}>
           {PROBLEMS.map((name, i) => <option key={name} value={i}>{name}</option>)}
@@ -162,14 +105,14 @@ function Report({ order, step, client, act, busy }) {
       </label>
       <Evidence evidence={evidence} />
       <p>The report costs {rupees(order.price / 20n)} for the jury. A seller, warehouse or courier found at fault pays it back.</p>
-      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: evidence.save(`${PROBLEMS[problem]}: `) }))}>
+      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: evidence.save(PROBLEMS[problem]) }))}>
         {busy ?? (evidence.pending ? 'Checking the photo' : 'Report it to a jury')}
       </button>
     </>
   )
 }
 
-function Settle({ order, step, client, act, busy, expired }) {
+export function Settle({ order, step, client, act, busy, expired }) {
   const owner = order.status === S.Returned ? PARTY.Seller : PARTY.Buyer
   const text = order.status === S.Delivered ? 'The buyer keeps the item and does not wait for the return window to end.'
     : order.status === S.Returned ? 'The seller has checked the item and accepts it back.'
@@ -194,7 +137,7 @@ function Skip({ order, client, act, busy, onSkip }) {
   )
 }
 
-function Jury({ order, step, client, act, busy }) {
+export function Jury({ order, step, client, act, busy }) {
   const { jurors, round } = order.dispute
   const wanted = step?.do === 'verdict' ? step.verdict : { liable: PARTY.None, condition: order.condition, completeHandover: false }
   const [verdict, setVerdict] = useState(wanted)
@@ -212,6 +155,7 @@ function Jury({ order, step, client, act, busy }) {
         <p className="say">{step?.do === 'draw' ? step.say : 'The clock is stopped. Now a jury is needed.'}</p>
         <h2>Draw a jury</h2>
         <p>Anyone can sit in the pool by posting a bond. People involved in this order cannot be drawn.</p>
+        <Seats pool={JUROR_NAMES} drawn={[]} spinning={Boolean(busy)} />
         <button className="go" disabled={Boolean(busy)} onClick={() => act('Waiting for the next block, then drawing', () => client.drawJury(order.id))}>{busy ?? 'Draw three jurors'}</button>
       </section>
     )
@@ -226,6 +170,7 @@ function Jury({ order, step, client, act, busy }) {
     <section className="panel desk">
       {step?.say && <p className="say">{step.say}</p>}
       <h2>The jury decides</h2>
+      <Seats pool={JUROR_NAMES} drawn={jurors.map((a) => names.get(a) ?? `${a.slice(0, 8)}…`)} />
       <Claim order={order} />
       <label className="field">What happened?
         <select value={verdict.liable} onChange={(e) => setVerdict({ ...verdict, liable: Number(e.target.value), condition: Math.max(verdict.condition, Math.min(3, order.condition + 1)) })}>

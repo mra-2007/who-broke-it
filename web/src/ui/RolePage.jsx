@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useState } from 'react'
+import { explainError } from '../chain/client.js'
+import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, partyName, rupees } from '../domain.js'
+import { JURY, acceptOffer, makeOffer, nextTask } from '../offers.js'
+import { ROLES } from '../roles.js'
+import { Jury, Report, Settle } from './Desk.jsx'
+import { Count, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
+
+const roleOf = (who) => (who === JURY ? ROLES.at(-1) : ROLES[who])
+
+/** One person's page: their money, what waits for them, and the desk where they do it. */
+export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
+  const role = ROLES.find((r) => r.id === roleId)
+  const me = role.party ?? JURY
+  const [state, setState] = useState(null)
+  const [picked, setPicked] = useState(orderId ?? null)
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState(null)
+  const [last, setLast] = useState(null) // the order this person just worked on
+
+  const refresh = useCallback(async () => {
+    const [listed, now, account] = await Promise.all([
+      client.listOrders(20), client.now(), role.party === null ? null : client.loadAccount(client.roles[role.party].address),
+    ])
+    const mine = listed.filter((o) => o.parties[PARTY.Seller] === client.roles[PARTY.Seller].address && book.recall(o.id)?.chip)
+    setState({ account, orders: mine.map((order) => ({ order, task: nextTask(order, book.offers.get(order), now) })) })
+  }, [client, book, role])
+  useEffect(() => {
+    refresh().catch((e) => setError(explainError(e)))
+    if (client.sandbox) return
+    const timer = setInterval(() => refresh().catch(() => {}), 20_000)
+    return () => clearInterval(timer)
+  }, [refresh, client])
+
+  const act = async (label, job, id = null) => {
+    setBusy(label)
+    setError(null)
+    try {
+      const result = await job()
+      await refresh()
+      const order = id ?? result?.orderId ?? null
+      setLast(order)
+      setPicked(null)
+      return true
+    } catch (e) {
+      setError(explainError(e))
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!state) return <div className="page"><p className={error ? 'error' : 'busy'} role="status">{error ?? 'Reading your orders from the chain…'}</p></div>
+
+  const waiting = state.orders.filter(({ task }) => task && (task.who === me || (task.kind === 'expired' && me !== JURY)) && task.kind !== 'buy')
+  const others = state.orders.filter((o) => !waiting.includes(o) && !(o.task?.kind === 'buy' && me === PARTY.Buyer))
+  const forSale = state.orders.filter(({ task }) => task?.kind === 'buy')
+  const current = waiting.find(({ order }) => order.id === picked) ?? waiting[0]
+  const after = last && state.orders.find(({ order }) => order.id === last)
+  const wallet = role.party === null ? null : client.roles[role.party]
+
+  const list = () => act('Locking your bond and listing the item', async () => {
+    await client.prepareCast()
+    const chip = `shop:${Date.now()}`
+    const listed = await client.list(chip)
+    book.remember(listed.orderId, { story: null, chip })
+    return listed
+  })
+  const buy = (id) => act('Paying into escrow', async () => {
+    await client.prepareCast()
+    return client.buy(id)
+  }, id)
+
+  return (
+    <div className="page role-page">
+      <header className="role-head">
+        <div>
+          <h1>{role.name}</h1>
+          <p className="key">{wallet ? <>Signed in with key <code>{wallet.address.slice(0, 8)}…{wallet.address.slice(-4)}</code></> : <>Five jurors wait in the pool. Each one has a key and a deposit.</>}</p>
+        </div>
+        {state.account && (
+          <dl className="money">
+            <div><dt>Free</dt><dd><Count value={Number(state.account.available)} show={(n) => rupees(BigInt(n))} /></dd></div>
+            <div><dt>Locked as deposit</dt><dd><Count value={Number(state.account.locked)} show={(n) => rupees(BigInt(n))} /></dd></div>
+            {me !== PARTY.Buyer && <div><dt>Track record</dt><dd>{state.account.blame.toFixed(1)} <small>lost of {state.account.handled}</small></dd></div>}
+          </dl>
+        )}
+      </header>
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {after?.task && after.task.who !== me && (
+        <div className="baton" role="status">
+          <p><b>Done.</b> Order {last} now waits for the {roleOf(after.task.who).name.toLowerCase()}.</p>
+          <button className="go" onClick={() => enter(roleOf(after.task.who).id, last)}>Go to the {roleOf(after.task.who).name.toLowerCase()} page</button>
+        </div>
+      )}
+      {after?.task?.who === me && <div className="baton" role="status"><p><b>Recorded on the chain.</b> Order {last} is with you now.</p></div>}
+      {after && !after.task && (
+        <div className="baton" role="status"><p><b>Order {last} is closed.</b> Everyone has been paid.</p><button className="go" onClick={() => open(last)}>See who paid</button></div>
+      )}
+
+      {me === PARTY.Seller && (
+        <section className="listing">
+          <img src="./samples/cup.jpg" alt="Red cup and saucer" />
+          <div>
+            <h2>Cup and saucer</h2>
+            <p>{rupees(PRICE_WEI)}. Listing it locks {rupees((PRICE_WEI * 115n) / 100n)} of your money until the order closes, so a buyer can always be refunded.</p>
+            <button className="go" disabled={Boolean(busy)} onClick={list}>{busy ?? 'List this item'}</button>
+          </div>
+        </section>
+      )}
+      {me === PARTY.Buyer && (forSale.length > 0 || !waiting.length) && (
+        <section>
+          <h2>Shop</h2>
+          {forSale.length ? (
+            <ul className="shop">
+              {forSale.map(({ order }) => (
+                <li key={order.id}>
+                  <img src="./samples/cup.jpg" alt="Red cup and saucer" />
+                  <div><h3>Cup and saucer</h3><p>{CONDITIONS[order.condition].name === 'Perfect' ? 'New' : CONDITIONS[order.condition].name}, sold by {order.parties[0].slice(0, 8)}…</p>
+                    <button className="go" disabled={Boolean(busy)} onClick={() => buy(order.id)}>{busy ?? `Pay ${rupees(order.price)} into escrow`}</button></div>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty text="The shop is empty." action="List an item as the seller" go={() => enter('seller')} />}
+        </section>
+      )}
+
+      <div className="work">
+        <section className="queue">
+          <h2>Waiting for you</h2>
+          {waiting.length ? (
+            <ul>
+              {waiting.map(({ order, task }) => (
+                <li key={order.id}><button aria-pressed={order === current.order} onClick={() => setPicked(order.id)}><b>Order {order.id}</b><span>{task.text}</span></button></li>
+              ))}
+            </ul>
+          ) : me === JURY ? <p>No disputes. Jurors are only needed when the signatures do not settle it.</p>
+            : me === PARTY.Buyer && forSale.length ? <p>Nothing yet. Buy something first.</p>
+              : me === PARTY.Seller || state.orders.length ? <p>Nothing right now.</p>
+                : <Empty text="No parcels yet." action="List an item as the seller" go={() => enter('seller')} />}
+          {others.length > 0 && (
+            <>
+              <h3>Other orders</h3>
+              <ul className="others">
+                {others.map(({ order, task }) => (
+                  <li key={order.id}><button className="plain" onClick={() => open(order.id)}>Order {order.id}</button> {task ? `waits for the ${roleOf(task.who).name.toLowerCase()}` : STATUS[order.status].toLowerCase()}
+                    {me === PARTY.Seller && order.status === S.Listed && <> <button className="plain" disabled={Boolean(busy)} onClick={() => act('Taking it off sale', () => client.cancel(order.id), null)}>Take off sale</button></>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+        {current && (
+          <Work key={`${current.order.id}-${current.task.kind}-${current.order.nextLeg}-${current.order.status}`}
+            client={client} book={book} me={me} role={role} id={current.order.id} task={current.task} act={act} busy={busy} open={open} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Empty({ text, action, go }) {
+  return <div className="empty"><p>{text}</p><button className="plain" onClick={go}>{action}</button></div>
+}
+
+/** The desk for one order. It loads the whole case first, because the AI check needs its history. */
+function Work({ client, book, me, id, task, act, busy, open }) {
+  const [order, setOrder] = useState(null)
+  const [reporting, setReporting] = useState(false)
+  const [error, setError] = useState(null)
+  const load = useCallback(() => client.loadCase(id).then(setOrder, (e) => setError(explainError(e))), [client, id])
+  useEffect(() => { load() }, [load])
+  if (!order) return <section className="panel desk"><p role="status">{error ?? 'Opening the order…'}</p></section>
+
+  const chip = client.makeChip(book.recall(id).chip)
+  const run = (label, job) => act(label, job, id)
+  const shared = { order, client, chip, act: run, busy, me, book }
+  if (task.kind === 'jury') {
+    // A draw leaves the order with the jury, so this desk reloads instead of being replaced.
+    const stay = async (label, job) => { const ok = await run(label, job); await load(); return ok }
+    return <Jury {...shared} act={stay} />
+  }
+  const canReport = ['offer', 'answer', 'choose', 'accept'].includes(task.kind) && order.nextLeg > 0
+  return (
+    <section className="panel desk">
+      {reporting ? <Report {...shared} as={me} />
+        : task.kind === 'offer' ? <Offer {...shared} />
+          : task.kind === 'answer' ? <Answer {...shared} />
+            : task.kind === 'choose' ? <Choose {...shared} />
+              : <Settle {...shared} step={{ by: me }} expired={task.kind === 'expired'} />}
+      <div className="row">
+        {canReport && <button className="plain" onClick={() => setReporting(!reporting)}>{reporting ? 'Go back' : 'Something is wrong with the item'}</button>}
+        <button className="plain" onClick={() => open(id)}>See the full case</button>
+      </div>
+    </section>
+  )
+}
+
+/** One side signs what it sees. The other side then finds it on its own page. */
+function Offer({ order, client, me, book, act, busy, instead = null }) {
+  const leg = order.nextLeg
+  const other = ROUTE[leg].find((p) => p !== me)
+  const [scan, setScan] = useState({
+    condition: order.condition, sealIntact: true, opened: false, weightGrams: order.weightGrams || NORMAL_WEIGHT,
+    ...instead,
+  })
+  const evidence = useEvidence(order, null)
+  const sign = () => act('Signing', async () => {
+    const offer = await makeOffer(client, { orderId: order.id, leg, scan: { ...scan, evidence: evidence.save() }, party: me })
+    book.offers.put(order.id, offer)
+  })
+  return (
+    <>
+      <h2>{instead ? 'Say what you see' : LEG_NAMES[leg]}</h2>
+      <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend={`What do you see before it goes ${ROUTE[leg][0] === me ? `to the ${partyName(other).toLowerCase()}` : 'to you'}?`} />
+      <Signatures leg={leg} signed={ROUTE[leg].map((p) => p === me && Boolean(busy))} />
+      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={sign}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign what I see')}</button>
+      <p>Your signature costs nothing. Nothing goes on the chain until the {partyName(other).toLowerCase()} signs the same thing.</p>
+    </>
+  )
+}
+
+/** The other side of the handover: sign the same scan, or answer with a different one. */
+function Answer({ order, client, chip, me, book, act, busy }) {
+  const [disagree, setDisagree] = useState(false)
+  const offer = book.offers.get(order)
+  if (!offer) return null
+  const { leg } = offer
+  const them = partyName(offer.by).toLowerCase()
+  if (disagree) {
+    return <><Offer {...{ order, client, me, book, act, busy }} instead={{ sealIntact: offer.scan.sealIntact, opened: offer.scan.opened, weightGrams: offer.scan.weightGrams, condition: Number(offer.scan.condition) }} /><button className="plain" onClick={() => setDisagree(false)}>Go back to the {them}'s scan</button></>
+  }
+  const signed = ROUTE[leg].map((p) => p === offer.by || Boolean(busy))
+  return (
+    <>
+      <h2>The {them} signed this</h2>
+      <ScanSummary scan={offer.scan} />
+      <Signatures leg={leg} signed={[...signed, Boolean(busy)]} />
+      <p className="say">{ROUTE[leg][1] === me ? 'Once you sign, the item is your responsibility.' : `Sign only if you agree with what the ${them} saw.`}</p>
+      <div className="row">
+        <button className="go" disabled={Boolean(busy)} onClick={() => act('Signing and tapping the chip', () => acceptOffer(client, { orderId: order.id, offer, party: me, chip }))}>{busy ?? 'I see the same, sign'}</button>
+        <button disabled={Boolean(busy)} onClick={() => setDisagree(true)}>I see something else</button>
+      </div>
+      <p>The item's chip signs too, so a copied label does not work. The chip is simulated in this demo.</p>
+    </>
+  )
+}
+
+function Choose(props) {
+  const [back, setBack] = useState(false)
+  if (back) return <><Offer {...props} /><button className="plain" onClick={() => setBack(false)}>I changed my mind</button></>
+  return (
+    <>
+      <h2>Your cup is here</h2>
+      <p>You have until {new Date(props.order.deadline * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} to send it back. The rest of the seller's money stays locked until then.</p>
+      <div className="row">
+        <button className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.settle(props.order.id, props.me))}>{props.busy ?? 'Keep it'}</button>
+        <button disabled={Boolean(props.busy)} onClick={() => setBack(true)}>Send it back</button>
+      </div>
+    </>
+  )
+}

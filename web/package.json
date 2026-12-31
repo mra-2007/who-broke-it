@@ -19,14 +19,15 @@
     "@ethereumjs/tx": "^10.2.0",
     "@ethereumjs/util": "^10.2.0",
     "@ethereumjs/vm": "^10.2.0",
+    "@fontsource-variable/big-shoulders-display": "^6.0.2",
     "@fontsource/barlow": "^6.0.2",
-    "@fontsource/barlow-condensed": "^6.0.2",
     "@tensorflow/tfjs-backend-cpu": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
     "@tensorflow/tfjs-layers": "^4.22.0",
     "ethers": "^6.18.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   }
 }

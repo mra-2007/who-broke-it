@@ -128,34 +128,53 @@ export class Client {
 
   // ---------------------------------------------------------------- order
 
-  /** Lists an item and buys it. Returns the order id and the chip's key. */
-  async openOrder(chipLabel) {
-    const [seller, warehouse, courier, buyer] = this.roles
+  /** Lists an item. Its chip, derived from the label, signs that it belongs to this seller. */
+  async list(chipLabel) {
+    const [seller, warehouse, courier] = this.roles
     const chip = this.makeChip(chipLabel)
     const tagSig = await chip.signTypedData(this.domain(), REGISTER_TYPES, { owner: seller.address })
-    const listed = await this.send(seller, 'list', [
+    const tx = await this.send(seller, 'list', [
       warehouse.address, courier.address, chip.address, PRICE_WEI, RETURN_WINDOW, LEG_TIMEOUT, tagSig,
     ])
-    const event = listed.receipt.logs.map((l) => escrowInterface.parseLog(l)).find((e) => e?.name === 'OrderListed')
-    const orderId = event.args.orderId
-    const bought = await this.send(buyer, 'buy', [orderId], { value: PRICE_WEI })
-    return { orderId: Number(orderId), txs: [listed, bought] }
+    const event = tx.receipt.logs.map((l) => escrowInterface.parseLog(l)).find((e) => e?.name === 'OrderListed')
+    return { ...tx, orderId: Number(event.args.orderId) }
+  }
+
+  buy(orderId) {
+    return this.send(this.roles[PARTY.Buyer], 'buy', [orderId], { value: PRICE_WEI })
+  }
+
+  cancel(orderId) {
+    return this.send(this.roles[PARTY.Seller], 'cancel', [orderId])
+  }
+
+  /** Lists an item and buys it. */
+  async openOrder(chipLabel) {
+    const listed = await this.list(chipLabel)
+    return { orderId: listed.orderId, txs: [listed, await this.buy(listed.orderId)] }
+  }
+
+  /** One signature on one scan, by a party's wallet or by the item's chip. */
+  signScan({ orderId, leg, scan }, wallet) {
+    return wallet.signTypedData(this.domain(), HANDOVER_TYPES, { orderId, leg, ...scan })
   }
 
   /** Collects the three signatures for one handover. */
   async signHandover({ orderId, leg, scan, chip }) {
-    const [giver, receiver] = ROUTE[leg]
-    const message = { orderId, leg, ...scan }
-    const sign = (w) => w.signTypedData(this.domain(), HANDOVER_TYPES, message)
-    const [g, r, t] = await Promise.all([sign(this.roles[giver]), sign(this.roles[receiver]), sign(chip)])
-    return { giver: g, receiver: r, tag: t }
+    const signers = [...ROUTE[leg].map((party) => this.roles[party]), chip]
+    const [giver, receiver, tag] = await Promise.all(signers.map((w) => this.signScan({ orderId, leg, scan }, w)))
+    return { giver, receiver, tag }
+  }
+
+  /** Sends a signed handover. The seller's account relays it, but any account could. */
+  submitHandover({ orderId, scan, sigs }) {
+    return this.send(this.roles[PARTY.Seller], 'handover', [orderId, scan, sigs])
   }
 
   /** @param scan `{ condition, sealIntact, opened, weightGrams, evidence }` */
   async handover({ orderId, leg, scan, chip }) {
     const sigs = await this.signHandover({ orderId, leg, scan, chip })
-    // The seller's account relays it. Any account could: the signatures are what count.
-    return this.send(this.roles[PARTY.Seller], 'handover', [orderId, scan, sigs])
+    return this.submitHandover({ orderId, scan, sigs })
   }
 
   async dispute({ orderId, by, evidence }) {
@@ -264,6 +283,18 @@ export class Client {
       .map(({ hash, event }) => ({ hash, name: event.name, args: event.args }))
   }
 
+  /** What one account holds in the contract, and its track record. */
+  async loadAccount(address) {
+    const [available, locked, record] = await Promise.all([
+      this.reader.available(address), this.reader.locked(address), this.reader.records(address),
+    ])
+    return { available, locked, handled: Number(record.handled), blame: Number(record.blame) / 1e6 }
+  }
+
+  async now() {
+    return (await this.provider.getBlock('latest')).timestamp
+  }
+
   /** An item's passport, and its orders among the latest 50 on this contract. */
   async loadItem(tag) {
     const [passport, orders] = await Promise.all([this.reader.passportOf(tag), this.listOrders(50)])
@@ -283,15 +314,21 @@ export class Client {
     const orders = await Promise.all(ids.map((n) => this.reader.getOrder(n)))
     return orders.map((o, i) => ({
       id: ids[i], status: Number(o.status), condition: Number(o.condition), nextLeg: Number(o.nextLeg), tag: o.tag,
+      parties: [o.seller, o.warehouse, o.courier, o.buyer], price: o.price, deadline: Number(o.deadline),
     }))
   }
 }
 
+/** The name of the contract error behind a failed call, or undefined if something else failed. */
+export function revertName(error) {
+  if (error?.revert?.name) return error.revert.name
+  const data = error?.data ?? error?.info?.error?.data ?? error?.error?.data
+  return typeof data === 'string' ? escrowInterface.parseError(data)?.name : undefined
+}
+
 /** Turns contract errors into a sentence a person can act on. */
 export function explainError(error) {
-  const data = error?.data ?? error?.info?.error?.data ?? error?.error?.data
-  let name = error?.revert?.name
-  if (!name && typeof data === 'string') name = escrowInterface.parseError(data)?.name
+  const name = revertName(error)
   const known = {
     InsufficientBond: 'That account does not have enough bond deposited for this step.',
     ConditionCannotImprove: 'The condition cannot get better than the last one signed.',
@@ -301,6 +338,9 @@ export function explainError(error) {
     AlreadyClaimed: 'This party has already used its one dispute on this order.',
     BadVerdict: 'The jury cannot give this verdict here.',
     NotEnoughJurors: 'There are not enough independent jurors in the pool.',
+    NotAllowed: 'This account has no right to do that.',
+    NotJuror: 'Only a juror who was drawn for this order can sign the verdict.',
+    NoQuorum: 'One juror is not enough. At least two of the three must sign.',
     WrongStatus: 'The order has moved on, so this step no longer applies.',
   }
   if (known[name]) return known[name]

@@ -1,6 +1,12 @@
 # Questions judges may ask
 
-**Would a normal database do this?** Only if everyone trusted its host. The platform hosts it, runs the warehouse and holds the money, so it is judge and suspect. A shared database also cannot make anyone pay. Here the money is locked before the damage happens.
+**Would a normal database do this?** Only if everyone trusted its host. The platform hosts it and holds the money, and it often runs the warehouse too, so it is often both judge and suspect. A shared database also cannot make anyone pay. Here the money is locked before the damage happens.
+
+**Why not signed logs, or Git?** They prove who signed what. They cannot hold a deposit or pay anyone, so someone still has to be trusted with the money.
+
+**Why not a bank or a neutral company?** It could work, if every side trusted it and it stayed available. Here nobody has to be trusted with the money. You can test that on the **Try to cheat** page.
+
+**Where are the logins?** Each role has its own page, and its key is the sign-in. No company keeps a list of users. In this demo one browser holds every role's key, so that one person can show all sides. In real use each person keeps their own.
 
 **What if the scanner lies?** Every scan needs the giver, the receiver and the chip. A receiver who signs a false "Perfect" takes on the damage. Two liars together can only move visible damage between themselves.
 

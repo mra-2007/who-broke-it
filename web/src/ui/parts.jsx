@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
+import { CONDITIONS, PARTIES, ROUTE, partyName, seen } from '../domain.js'
+import { PhotoCheck } from './PhotoCheck.jsx'
+
+const SAMPLES = [['cup.jpg', 'good cup'], ['cup-cracked.jpg', 'cracked saucer'], ['brick.jpg', 'brick']]
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A number that runs to its new value. `show` turns it into text. */
+export function Count({ value, show = String }) {
+  const [shown, setShown] = useState(() => (calm() ? value : value * 0))
+  const [last] = useState({ value: shown })
+  useEffect(() => {
+    const from = last.value
+    if (calm() || from === value) { last.value = value; setShown(value); return }
+    const start = performance.now()
+    let frame = requestAnimationFrame(function step(t) {
+      const k = Math.min(1, Math.max(0, (t - start) / 700))
+      const eased = 1 - (1 - k) ** 3
+      last.value = k === 1 ? value : from + (value - from) * eased
+      setShown(last.value)
+      if (k < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [value, last])
+  return show(Math.round(shown))
+}
+
+/** The three signature boxes of one handover. Each one is stamped once it is signed. */
+export function Signatures({ leg, signed }) {
+  const boxes = [...ROUTE[leg].map((p) => PARTIES[p]), 'Item chip']
+  return (
+    <ul className="signatures" aria-label="Signatures">
+      {boxes.map((name, i) => (
+        <li key={name} data-signed={Boolean(signed[i])}><span>{name}</span>{signed[i] ? <b style={{ '--i': i }}>Signed</b> : <em>Not signed</em>}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** What a signed scan says, with its note and photo if they are on this device. */
+export function ScanSummary({ scan }) {
+  const [proof] = useState(() => readEvidence(scan.evidence))
+  return (
+    <div className="scan-summary">
+      {proof?.photo && <img src={proof.photo} alt="Photo of the item" />}
+      <div>
+        <strong data-c={Number(scan.condition)}>{seen(scan)}</strong>
+        <p>{scan.opened ? 'Box was opened and checked' : 'Box stayed closed'}, seal {scan.sealIntact ? 'whole' : 'broken'}, {scan.weightGrams} g</p>
+        {proof?.note && <p>“{proof.note}”</p>}
+      </div>
+    </div>
+  )
+}
+
+/** Everything one side records about the parcel. */
+export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
+  const set = (patch) => onChange({ ...scan, ...patch })
+  const giver = partyName(ROUTE[leg][0]).toLowerCase()
+  return (
+    <>
+      <Conditions legend={legend} value={scan.condition} min={order.condition} onChange={(condition) => set({ condition })} />
+      <div className="checks">
+        <label><input type="checkbox" checked={scan.sealIntact} onChange={(e) => set({ sealIntact: e.target.checked })} /> Seal is whole</label>
+        <label><input type="checkbox" checked={scan.opened} onChange={(e) => set({ opened: e.target.checked })} /> Box was opened and checked</label>
+        <label>Weight in grams <input type="number" min="1" max="100000" value={scan.weightGrams} onChange={(e) => set({ weightGrams: Math.max(0, Math.min(100000, Math.round(Number(e.target.value)))) })} /></label>
+      </div>
+      <Evidence evidence={evidence} />
+      {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
+        <p className="payday" data-opened={scan.opened}><b>{scan.opened ? '90%' : '50%'}</b> {scan.opened ? 'goes to the seller now, because you both looked inside.' : 'goes to the seller now. Open the box together and it is 90%.'}</p>
+      )}
+      {scan.condition > order.condition && <p className="warn">Signing this makes the {giver} liable, because the item got worse while they had it.</p>}
+    </>
+  )
+}
+
+/** The newest earlier evidence of this order that has a photo on this device. */
+function earlierPhoto(order) {
+  const hashes = order.history.map((e) => (e.name === 'HandedOver' ? e.args.scan.evidence : e.name === 'DisputeOpened' ? e.args.evidence : null))
+  for (const hash of hashes.reverse()) {
+    const photo = hash && readEvidence(hash)?.photo
+    if (photo) return { hash, photo }
+  }
+  return null
+}
+
+/** Note, photo and AI check of one step. `save` returns the hash that goes on the chain. */
+export function useEvidence(order, step) {
+  const [note, setNote] = useState(step?.note ?? '')
+  const [photo, setPhoto] = useState('')
+  const [report, setReport] = useState(undefined)
+  const [failed, setFailed] = useState(false)
+  const [earlier] = useState(() => earlierPhoto(order))
+  const read = async (blob) => {
+    try {
+      setPhoto(await shrinkPhoto(blob))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }
+  const sample = step?.photo
+  useEffect(() => {
+    if (sample) useSample(sample)
+  }, [sample]) // eslint-disable-line
+  const useSample = (name) => fetch(`./samples/${name}`).then((r) => r.blob()).then(read).catch(() => setFailed(true))
+  const comparing = Boolean(photo && earlier)
+  return {
+    note, setNote, photo, read, failed, sample, useSample, earlier, comparing, setReport,
+    pending: Boolean(sample && !photo && !failed) || (comparing && report === undefined),
+    save: (prefix = '') =>
+      saveEvidence({ note: [prefix, note].filter(Boolean).join(': '), photo, check: comparing && report ? { before: earlier.hash, report } : null }),
+  }
+}
+
+export function Evidence({ evidence: e }) {
+  return (
+    <div className="evidence">
+      <label>Note<input value={e.note} onChange={(ev) => e.setNote(ev.target.value)} /></label>
+      <label>{e.sample ? 'Use your own photo' : 'Photo'}<input type="file" accept="image/*" onChange={(ev) => ev.target.files[0] && e.read(ev.target.files[0])} /></label>
+      {e.comparing ? <PhotoCheck before={e.earlier.photo} after={e.photo} onReport={e.setReport} /> : e.photo && <img src={e.photo} alt="Your evidence" />}
+      {!e.sample && !e.photo && (
+        <p className="samples">No photo at hand? Use a sample: {SAMPLES.map(([file, name]) => <button key={file} type="button" className="plain" onClick={() => e.useSample(file)}>{name}</button>)}</p>
+      )}
+      {e.failed && <p>That photo could not be read.</p>}
+      <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
+    </div>
+  )
+}
+
+export function Conditions({ value, onChange, min, legend }) {
+  return (
+    <fieldset className="conditions">
+      <legend>{legend}</legend>
+      {CONDITIONS.map((c, i) => (
+        <label key={c.name} data-c={i}>
+          <input type="radio" name="condition" checked={value === i} disabled={i < min} onChange={() => onChange(i)} />
+          <strong>{c.name}</strong><span>{c.hint}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+

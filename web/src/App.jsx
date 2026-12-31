@@ -1,32 +1,60 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wallet, isAddress, parseEther } from 'ethers'
 import { Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
-import { CONDITION, NORMAL_WEIGHT, PARTY, STATUS } from './domain.js'
-import { STORIES } from './stories.js'
+import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
 import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
 import { Item } from './ui/Item.jsx'
+import { Cheat } from './ui/Cheat.jsx'
+import { Home } from './ui/Home.jsx'
+import { RolePage } from './ui/RolePage.jsx'
 import { Setup } from './ui/Setup.jsx'
+import { createOffers } from './offers.js'
+import { ROLES } from './roles.js'
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`wbi.${k}`)) } catch { return null } },
   set: (k, v) => { try { localStorage.setItem(`wbi.${k}`, JSON.stringify(v)) } catch { /* private mode */ } },
 }
 
-/** `#live`, `#live/order/5` and `#live/item/0x…` can be shared. Practice cases exist only in this tab. */
+const LIVE = 'live', PRACTICE = 'practice'
+/**
+ * Every page has a link: `#live/seller`, `#practice/cheat`. `#live/order/5` and `#live/item/0x…` can
+ * be shared. Practice orders exist only in this tab.
+ */
 function readLink() {
-  const [mode, page, value] = location.hash.slice(1).split('/')
-  if (mode !== 'live') return { mode: 'sandbox', view: { page: 'home' } }
-  if (page === 'order' && /^[1-9]\d{0,9}$/.test(value)) return { mode, view: openView(mode, Number(value)) }
+  const [first, page, value] = location.hash.slice(1).split('/')
+  const mode = first === LIVE ? LIVE : PRACTICE
+  const orderId = /^[1-9]\d{0,9}$/.test(value) ? Number(value) : null
+  if (page === 'order' && orderId) return { mode, view: { page: 'case', orderId } }
   if (page === 'item' && isAddress(value)) return { mode, view: { page: 'item', tag: value } }
+  if (ROLES.some((r) => r.id === page)) return { mode, view: { page: 'role', role: page, orderId } }
+  if (page === 'cheat' || page === 'setup') return { mode, view: { page } }
   return { mode, view: { page: 'home' } }
 }
-const linkTo = (view) => (view.page === 'case' ? `#live/order/${view.orderId}` : view.page === 'item' ? `#live/item/${view.tag}` : '#live')
-/** Adds which story and chip this browser used for an order, if it started that order. */
-function openView(mode, orderId) {
-  const known = mode === 'live' ? Object.entries(store.get('cases.live') ?? {}).findLast(([k]) => k.endsWith(`:${orderId}`))?.[1] : null
-  return { page: 'case', orderId, story: known?.story ?? null, chip: known?.chip ?? null }
+function linkTo(mode, view) {
+  const path = { case: `order/${view.orderId}`, item: `item/${view.tag}`, role: [view.role, view.orderId].filter(Boolean).join('/'), home: '' }[view.page] ?? view.page
+  if (mode === PRACTICE && !path) return '#'
+  return `#${mode}${path && '/'}${path}`
+}
+
+/** What only this browser knows: which story and chip belong to an order, and half-signed scans. */
+function openBook(client) {
+  if (client.sandbox) {
+    const memory = {}
+    return {
+      recall: (id) => memory[id] ?? null,
+      remember: (id, entry) => { memory[id] = entry },
+      offers: createOffers({ get: (k) => memory[k], set: (k, v) => { memory[k] = v } }),
+    }
+  }
+  const at = (id) => `${client.address}:${id}`
+  return {
+    recall: (id) => store.get('cases.live')?.[at(id)] ?? null,
+    remember: (id, entry) => store.set('cases.live', { ...store.get('cases.live'), [at(id)]: entry }),
+    offers: createOffers({ get: (k) => store.get(`${k}.${client.address}`), set: (k, v) => store.set(`${k}.${client.address}`, v) }),
+  }
 }
 
 async function startSandbox() {
@@ -67,15 +95,17 @@ export function App() {
   const [view, setView] = useState(() => readLink().view)
   const [busy, setBusy] = useState('Starting the practice chain')
   const [error, setError] = useState(null)
+  const [orders, setOrders] = useState([])
   const generation = useRef(0)
+  const book = useMemo(() => (client ? openBook(client) : null), [client])
 
   const connect = useCallback(async (next) => {
     const mine = ++generation.current
     setClient(null)
     setError(null)
-    setBusy(next === 'live' ? 'Connecting to Sepolia' : 'Starting the practice chain')
+    setBusy(next === LIVE ? 'Connecting to Sepolia' : 'Starting the practice chain')
     try {
-      const c = await (next === 'live' ? startLive() : startSandbox())
+      const c = await (next === LIVE ? startLive() : startSandbox())
       if (mine === generation.current) setClient(c)
     } catch (e) {
       if (mine === generation.current) setError(explainError(e))
@@ -85,19 +115,28 @@ export function App() {
   }, [])
 
   useEffect(() => { connect(mode) }, [mode, connect])
-  useEffect(() => { if (mode === 'live') history.replaceState(null, '', linkTo(view)) }, [mode, view])
   useEffect(() => {
     const follow = () => { const next = readLink(); setMode(next.mode); setView(next.view) }
     addEventListener('hashchange', follow)
     return () => removeEventListener('hashchange', follow)
   }, [])
+  useEffect(() => {
+    if (view.page === 'home' && client?.address) client.listOrders(6).then(setOrders, () => setOrders([]))
+    else setOrders([])
+  }, [view, client])
 
-  const switchMode = (next) => {
-    if (next === mode) return
-    history.replaceState(null, '', next === 'live' ? '#live' : '#')
-    setView({ page: 'home' })
-    setMode(next)
+  /** Opens a page and gives it its own step in the browser's history. */
+  const go = (next, nextMode = mode) => {
+    history.pushState(null, '', linkTo(nextMode, next))
+    setError(null)
+    setMode(nextMode)
+    setView(next)
+    scrollTo(0, 0)
   }
+  const home = () => go({ page: 'home' })
+  const enter = (role, orderId = null) => go({ page: 'role', role, orderId })
+  const open = (orderId) => go({ page: 'case', orderId })
+  const setup = () => go({ page: 'setup' }, LIVE)
 
   async function begin(story) {
     setError(null)
@@ -114,9 +153,8 @@ export function App() {
       const chip = `${story.id}:${Date.now()}`
       const { orderId } = await client.openOrder(chip)
       // The chain does not know about stories, so this browser remembers which one it is.
-      const cases = { ...(store.get(`cases.${mode}`) ?? {}), [`${client.address}:${orderId}`]: { story: story.id, chip } }
-      if (!client.sandbox) store.set(`cases.${mode}`, cases)
-      setView({ page: 'case', orderId, story: story.id, chip })
+      book.remember(orderId, { story: story.id, chip })
+      open(orderId)
     } catch (e) {
       setError(explainError(e))
     } finally {
@@ -124,90 +162,54 @@ export function App() {
     }
   }
 
-  const open = (orderId) => setView(openView(mode, orderId))
-
-  const needsSetup = mode === 'live' && client && !client.canAct
+  const needsSetup = mode === LIVE && client && !client.canAct
+  const onRole = view.page === 'role'
+  const tab = (active) => (active ? 'page' : undefined)
   return (
     <>
       <header className="top">
-        <button className="logo" onClick={() => setView({ page: 'home' })}>Who broke it?</button>
-        <nav aria-label="Network">
-          <button aria-pressed={mode === 'sandbox'} onClick={() => switchMode('sandbox')}>Practice</button>
-          <button aria-pressed={mode === 'live'} onClick={() => switchMode('live')}>Sepolia testnet</button>
-          {mode === 'live' && <button className="plain" onClick={() => setView({ page: 'setup' })}>Set up</button>}
+        <button className="logo" onClick={home}>Who broke it?</button>
+        <nav aria-label="Pages">
+          {ROLES.map((r) => <button key={r.id} aria-current={tab(onRole && view.role === r.id)} onClick={() => enter(r.id)}>{r.name}</button>)}
+          <button aria-current={tab(view.page === 'cheat')} onClick={() => go({ page: 'cheat' })}>Try to cheat</button>
         </nav>
+        <div className="net" role="group" aria-label="Network">
+          <button aria-pressed={mode === PRACTICE} onClick={() => mode === LIVE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, PRACTICE)}>Practice</button>
+          <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, LIVE)}>Sepolia testnet</button>
+        </div>
       </header>
+      <span key={`${mode}${view.page}${view.role ?? ''}`} className="wipe" aria-hidden="true" />
       <main>
-        {error && <p className="error" role="alert">{error} <button className="plain" onClick={() => (client ? setError(null) : connect(mode))}>{client ? 'Dismiss' : 'Try again'}</button></p>}
-        {busy && <p className="busy" role="status">{busy}…</p>}
+        {(error || busy) && (
+          <div className="toast">
+            {error && <p className="error" role="alert">{error} <button className="plain" onClick={() => (client ? setError(null) : connect(mode))}>{client ? 'Dismiss' : 'Try again'}</button></p>}
+            {busy && view.page !== 'cheat' && <p className="busy" role="status">{busy}…</p>}
+          </div>
+        )}
         {view.page === 'home' && (
-          <Home client={client} mode={mode} busy={busy} needsSetup={needsSetup} begin={begin} open={open} setup={() => setView({ page: 'setup' })} />
+          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} setup={setup} />
         )}
-        {view.page === 'setup' && client && (
-          <Setup client={client} store={store} reconnect={() => connect('live')} done={() => setView({ page: 'home' })} />
+        {view.page === 'cheat' && <Cheat start={startSandbox} />}
+        {view.page === 'setup' && mode === LIVE && client && (
+          <Setup client={client} store={store} reconnect={() => connect(LIVE)} done={home} />
         )}
-        {view.page !== 'home' && view.page !== 'setup' && client && !client.address && <p className="notice">The testnet contract is not set up here yet.</p>}
+        {onRole && needsSetup && (
+          <div className="page"><h1>Sign in with a key</h1><p className="say">There is no email or password here. On the testnet you act with a throwaway test account that lives in this browser.</p>
+            <div className="row"><button className="go" onClick={setup}>Set up a test account</button><button onClick={() => go(view, PRACTICE)}>Practice without one</button></div></div>
+        )}
+        {onRole && client?.canAct && <RolePage key={`${mode}${view.role}${view.orderId}${client.address}`} client={client} book={book} role={view.role} orderId={view.orderId} enter={enter} open={open} />}
+        {(view.page === 'item' || view.page === 'case') && client && !client.address && <div className="page"><p className="notice">The testnet contract is not set up here yet.</p></div>}
         {view.page === 'item' && client?.address && <Item client={client} tag={view.tag} open={open} />}
         {view.page === 'case' && client?.address && (
-          <CaseView key={`${client.address}:${view.orderId}`} client={client} {...view} back={() => setView({ page: 'home' })} />
+          <CaseView key={`${client.address}:${view.orderId}`} client={client} orderId={view.orderId} {...book.recall(view.orderId)} back={() => history.back()} />
         )}
       </main>
       <footer>
-        {mode === 'sandbox'
+        {mode === PRACTICE
           ? 'Practice mode runs the real contract on a private chain inside this page. Nothing is sent anywhere.'
-          : <>Live on Sepolia{client?.address && <>, contract <a href={`${SEPOLIA.explorer}/address/${client.address}`} target="_blank" rel="noreferrer">{client.address.slice(0, 10)}…</a></>}. Test ETH has no value.</>}
+          : <>Live on Sepolia{client?.address && <>, contract <a href={`${SEPOLIA.explorer}/address/${client.address}`} target="_blank" rel="noreferrer">{client.address.slice(0, 10)}…</a></>}. Test ETH has no value. <button className="plain" onClick={setup}>Set up</button></>}
         {' '}Rupee amounts are labels for the demo.
       </footer>
-    </>
-  )
-}
-
-function Home({ client, mode, busy, needsSetup, begin, open, setup }) {
-  const [orders, setOrders] = useState([])
-  useEffect(() => {
-    if (client?.address && !busy) client.listOrders().then(setOrders).catch(() => setOrders([]))
-  }, [client, busy])
-  const stories = STORIES.filter((s) => mode === 'sandbox' || !s.sandboxOnly)
-  return (
-    <>
-      <section className="intro">
-        <h1>A return comes back broken. Who pays?</h1>
-        <p>
-          Today the marketplace decides, even when its own warehouse did it. Here the buyer's money sits in escrow, everyone who
-          touches the parcel puts up a bond, and every handover is signed. The bond of whoever broke it pays.
-        </p>
-      </section>
-      {needsSetup ? (
-        <section className="notice">
-          <h2>{client.address ? 'Run a case on the testnet' : 'The testnet contract is not set up here yet'}</h2>
-          <p>You need a throwaway test account with a little free test ETH. Practice mode needs nothing.</p>
-          <button className="go" onClick={setup}>Set up a test account</button>
-        </section>
-      ) : (
-        <section aria-label="Pick a case">
-          <h2>Pick a case</h2>
-          <ul className="stories">
-            {stories.map((s) => (
-              <li key={s.id}>
-                <button disabled={!client || Boolean(busy)} onClick={() => begin(s)}>
-                  <strong>{s.title}</strong>
-                  <span>{s.blurb}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {orders.length > 0 && (
-        <section>
-          <h2>Orders on this contract</h2>
-          <ul className="orders">
-            {orders.map((o) => (
-              <li key={o.id}><button className="plain" onClick={() => open(o.id)}>Order {o.id}</button> {STATUS[o.status]}, {o.nextLeg} of 6 handovers</li>
-            ))}
-          </ul>
-        </section>
-      )}
     </>
   )
 }

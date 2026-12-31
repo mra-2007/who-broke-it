@@ -48,9 +48,9 @@ export function PhotoCheck({ before, after, saved = null, onReport }) {
     <div className="check-photos">
       <figure><img src={before} alt="Earlier photo" /><figcaption>Earlier photo</figcaption></figure>
       <figure>
-        <span className="marked">
+        <span className="marked" data-scanning={state === 'running'}>
           <img src={after} alt="New photo" />
-          {report?.spots.map((s, i) => <i key={i} style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, height: `${s.h}%` }} />)}
+          {report?.spots.map((s, i) => <i key={i} className="spot" style={{ left: `${s.x}%`, top: `${s.y}%`, width: `${s.w}%`, height: `${s.h}%` }} />)}
         </span>
         <figcaption>New photo</figcaption>
       </figure>

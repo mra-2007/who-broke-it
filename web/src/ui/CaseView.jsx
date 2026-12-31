@@ -8,6 +8,7 @@ import { Route } from './Route.jsx'
 import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
+import { Count } from './parts.jsx'
 import { ItemLabel } from './Item.jsx'
 
 export function CaseView({ client, orderId, story: storyId, chip, back }) {
@@ -43,16 +44,16 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
     }
   }
 
-  if (!order) return <p className={error ? 'error' : 'busy'} role="status">{error ?? 'Reading the order from the chain…'}</p>
+  if (!order) return <div className="page"><p className={error ? 'error' : 'busy'} role="status">{error ?? 'Reading the order from the chain…'}</p></div>
 
   const story = STORIES.find((s) => s.id === storyId)
   const done = stepsDone(order.history, skipped)
   const step = story?.steps[done] ?? null
   const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
   return (
-    <>
+    <div className="page">
       <div className="case-head">
-        <button className="plain" onClick={back}>All cases</button>
+        <button className="plain" onClick={back}>Back</button>
         <h1>{story?.title ?? `Order ${order.id}`}</h1>
         <p>Order {order.id}, {rupees(order.price)} cup and saucer{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
       </div>
@@ -79,7 +80,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           <CaseFile order={order} onOpened={() => setImports((n) => n + 1)} />
         </aside>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -95,8 +96,8 @@ function Outcome({ order, client, mine, act, busy }) {
     <section className="panel outcome">
       <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : 'Nobody owes anything'}</h2>
       <ul>
-        {paid.map(({ i, v }) => <li key={i}><strong>{partyName(i)}</strong> pays {rupees(v)} {i === PARTY.Buyer ? 'out of the refund' : 'from the bond'}</li>)}
-        <li><strong>Buyer</strong> {kept ? <>keeps the item{compensated > 0n && <> and receives {rupees(compensated)}</>}</> : <>is refunded {rupees(order.price - buyerLoss)}</>}</li>
+        {paid.map(({ i, v }) => <li key={i}><strong>{partyName(i)}</strong> pays <b><Count value={Number(v)} show={(n) => rupees(BigInt(n))} /></b> {i === PARTY.Buyer ? 'out of the refund' : 'from the bond'}</li>)}
+        <li><strong>Buyer</strong> {kept ? <>keeps the item{compensated > 0n && <> and receives {rupees(compensated)}</>}</> : <>is refunded <b><Count value={Number(order.price - buyerLoss)} show={(n) => rupees(BigInt(n))} /></b></>}</li>
         <li><strong>Seller</strong> {kept ? <>receives the full {rupees(order.price)}</> : compensated > 0n ? <>receives {rupees(compensated)} for the loss</> : <>has the item back</>}</li>
       </ul>
       <p>No platform approved this. The contract paid it out of the money already locked.</p>
@@ -121,7 +122,7 @@ function Money({ order }) {
             <li key={name}>
               <span>{name}</span>
               <span className="bar"><i style={{ width: `${(bps / max) * 100}%` }} /></span>
-              <span className="amount">{rupees((order.price * BigInt(bps)) / 10000n)}</span>
+              <span className="amount"><Count value={bps} show={(n) => rupees((order.price * BigInt(n)) / 10000n)} /></span>
             </li>
           )
         })}

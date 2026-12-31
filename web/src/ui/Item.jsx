@@ -29,11 +29,11 @@ export function Item({ client, tag, open }) {
   const [item, setItem] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => { client.loadItem(tag).then(setItem, (e) => setError(explainError(e))) }, [client, tag])
-  if (error) return <p className="error" role="alert">{error}</p>
-  if (!item) return <p className="busy" role="status">Reading the item from the chain…</p>
-  if (!item.registered) return <p className="notice">No item with this chip is registered on this contract.</p>
+  if (error) return <div className="page"><p className="error" role="alert">{error}</p></div>
+  if (!item) return <div className="page"><p className="busy" role="status">Reading the item from the chain…</p></div>
+  if (!item.registered) return <div className="page"><p className="notice">No item with this chip is registered on this contract.</p></div>
   return (
-    <section className="setup">
+    <section className="page">
       <h1>Item history</h1>
       <div className="panel">
         <dl>

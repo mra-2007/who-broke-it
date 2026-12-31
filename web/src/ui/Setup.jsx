@@ -90,7 +90,7 @@ export function Setup({ client, store, reconnect, done }) {
   }
 
   return (
-    <section className="setup">
+    <section className="page setup">
       <h1>Set up the testnet</h1>
       <p>This makes a throwaway account in this browser. Use it for free test ETH only, never for real money.</p>
       {message && <p className="notice" role="status">{message}</p>}
@@ -139,7 +139,7 @@ export function Setup({ client, store, reconnect, done }) {
         </li>
       </ol>
       {busy && <p className="busy" role="status">{busy}…</p>}
-      {wallet && address && <button className="go" onClick={() => { reconnect(); done() }}>Go to the cases</button>}
+      {wallet && address && <button className="go" onClick={() => { reconnect(); done() }}>Open the app</button>}
     </section>
   )
 }

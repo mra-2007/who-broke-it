@@ -10,6 +10,8 @@ Track 3, Returns and Disputes.
 | Contract (Sepolia) | _added after deployment_ |
 | Demo video | _added before submission_ |
 
+Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. The **Try to cheat** page sends six attacks to the real contract, which refuses them all.
+
 The live app opens in **Practice** mode, which runs the real contract on a private chain inside the page. You can try every case with no wallet and no test ETH.
 
 ## The problem
