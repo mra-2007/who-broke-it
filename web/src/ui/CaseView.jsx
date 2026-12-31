@@ -118,7 +118,7 @@ function Money({ order }) {
           )
         })}
       </ul>
-      {order.status !== S.Settled && <p>{order.advancePaid ? 'The seller already has 70% of the price.' : 'The buyer\'s payment is locked in the contract.'}</p>}
+      {order.status !== S.Settled && <p>{order.advanceBps ? `The seller already has ${order.advanceBps / 100}% of the price.` : 'The buyer\'s payment is locked in the contract.'}</p>}
     </section>
   )
 }
@@ -132,6 +132,8 @@ function Suspects({ order }) {
       <h2>If the inside is broken</h2>
       {hasClue ? (
         <p><strong>{partyName(order.clue)}</strong> is the suspect. The seal broke or the weight changed while they had it.</p>
+      ) : order.suspects.every((i) => i === PARTY.Buyer) ? (
+        <p>The box was opened and signed for at the door, so everyone before the buyer is cleared.</p>
       ) : (
         <>
           <p>The box was not opened while these people had it, so any of them could have done it. Their share follows their track record.</p>

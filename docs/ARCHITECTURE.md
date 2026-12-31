@@ -26,7 +26,7 @@ stateDiagram-v2
   [*] --> Listed: list (seller bond locked)
   Listed --> Cancelled: cancel
   Listed --> Outbound: buy (price in escrow)
-  Outbound --> Delivered: third handover (70% to seller)
+  Outbound --> Delivered: third handover (50% or 90% to seller)
   Outbound --> Settled: clock runs out
   Delivered --> Settled: buyer confirms, or window ends
   Delivered --> Returning: fourth handover
@@ -55,11 +55,13 @@ risk = (2 + losses carried) / (100 + parcels handled)
 
 The `2` and `100` mean a newcomer starts as an average firm with a 2% loss rate. A bad firm gains little by starting again under a new address, and a good one earns its way below that. Buyers are never scored, and pay only when a clue or the jury points at them.
 
+**Swapped, fake or mixed stock.** These use the same suspects and the same split. If the box was never opened after packing, the seller stays a suspect, which is right for a fake that was packed at the start. The reason is part of the private evidence, not the chain.
+
 **Whoever ends up with the item gets the compensation.** If the buyer keeps it, the seller is paid in full and the buyer is compensated. If it goes back, the buyer is refunded and the seller is compensated.
 
 ## Bonds always cover the worst case
 
-A bond is the price plus three jury fees. One party can cause at most 100% of the loss, and can owe at most three fees, because each of the other three parties can dispute once. If an item is returned, the seller's bond gives back the 70% advance. A fuzz test checks that every settlement conserves money exactly and leaves nothing locked.
+A bond is the price plus three jury fees. One party can cause at most 100% of the loss, and can owe at most three fees, because each of the other three parties can dispute once. If an item is returned, the seller's bond gives back the 50% or 90% advance. A fuzz test checks that every settlement conserves money exactly and leaves nothing locked.
 
 ## Disputes
 

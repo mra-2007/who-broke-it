@@ -34,7 +34,7 @@ In both cases, the company that decides also runs the warehouse, picks the couri
 | The parcel stops moving | Whoever has it when the clock runs out |
 | Nobody can agree | Three randomly drawn, bonded jurors |
 
-4. The seller gets 70% at delivery. The rest follows when the buyer confirms or the return window ends.
+4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends.
 
 ### Why the split matters
 
@@ -66,8 +66,8 @@ Each item carries an NFC chip that holds its own private key, such as the [Arx H
 ## The other three tracks, lightly
 
 - **Counterfeits:** the item passport shows which seller first registered the chip, and every owner since. It proves origin, not that the first seller was honest.
-- **Commingling:** each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable.
-- **Payouts:** 70% at delivery, safely, because the seller's bond covers a full refund.
+- **Commingling:** a fake or a mixed-up unit is a dispute like any other, with the same suspects and the same bonds. Each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable.
+- **Payouts:** 90% at an opened delivery or 50% at a sealed one, safely, because the seller's bond covers a full refund.
 
 A returned item keeps its worst signed condition, so it can never be listed as new again.
 
@@ -77,7 +77,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
 npm install
-npm run test:contracts   # 41 Foundry tests, two of them fuzz tests
+npm run test:contracts   # 42 Foundry tests, two of them fuzz tests
 npm run test:web         # the app's client against the in-page chain
 npm run dev              # open the printed address
 ```

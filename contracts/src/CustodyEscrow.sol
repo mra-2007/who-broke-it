@@ -24,8 +24,10 @@ import {Party, Condition, Status, Order, Dispute, HandoverSigs, Scan, Verdict} f
 ///         There is no owner, no admin key and no upgrade path.
 contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
     uint256 internal constant BPS = 10_000;
-    /// @notice Share of the price the seller gets the moment an item arrives undamaged.
-    uint256 public constant ADVANCE_BPS = 7_000;
+    /// @notice Share of the price the seller gets the moment an item arrives undamaged. Proof
+    ///         unlocks money: much more if the buyer and courier opened the box and signed for it.
+    uint16 public constant ADVANCE_SEALED_BPS = 5_000;
+    uint16 public constant ADVANCE_OPENED_BPS = 9_000;
     /// @notice Jury fee as a share of the price, paid up front by whoever disputes.
     uint256 public constant JURY_FEE_BPS = 500;
     /// @dev Four parties can each dispute once, and nobody repays their own fee.
@@ -174,7 +176,7 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
 
         _worsen(orderId, o, giver, scan.condition, false);
         _track(orderId, o, giver, receiver, scan);
-        _moveOn(orderId, o);
+        _moveOn(orderId, o, scan.opened);
         emit HandedOver(orderId, leg, scan);
     }
 
@@ -284,7 +286,7 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
             _repayFee(o, d.claimant, loser);
         }
         _resume(o, d);
-        if (v.completeHandover) _moveOn(orderId, o);
+        if (v.completeHandover) _moveOn(orderId, o, false);
         emit DisputeResolved(orderId, d.round, v);
     }
 
@@ -468,7 +470,7 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
     }
 
     /// @dev The item is now with the next holder. Starts the clock for the next step.
-    function _moveOn(uint256 orderId, Order storage o) internal {
+    function _moveOn(uint256 orderId, Order storage o, bool opened) internal {
         uint8 leg = o.nextLeg;
         o.nextLeg = leg + 1;
 
@@ -477,8 +479,8 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
             o.deadline = uint40(block.timestamp) + o.returnWindow;
             if (o.liabilityBps[0] + o.liabilityBps[1] + o.liabilityBps[2] == 0) {
                 // Safe to pay early: the seller's bond covers a full refund.
-                o.advancePaid = true;
-                uint256 amount = _advance(o.price);
+                o.advanceBps = opened ? ADVANCE_OPENED_BPS : ADVANCE_SEALED_BPS;
+                uint256 amount = uint256(o.price) * o.advanceBps / BPS;
                 _credit(o.seller, amount);
                 emit AdvancePaid(orderId, amount);
             }
@@ -522,7 +524,7 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
         o.status = Status.Settled;
         _closeItem(o.tag, o.condition, buyerKeeps ? o.buyer : o.seller, buyerKeeps);
         uint256 price = o.price;
-        uint256 advance = o.advancePaid ? _advance(price) : 0;
+        uint256 advance = price * o.advanceBps / BPS;
         Party owner = buyerKeeps ? Party.Buyer : Party.Seller;
 
         uint256[4] memory due;
@@ -568,10 +570,6 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
                 --openCases[d.jurors[i]];
             }
         }
-    }
-
-    function _advance(uint256 price) internal pure returns (uint256) {
-        return price * ADVANCE_BPS / BPS;
     }
 
     function _account(Order storage o, Party p) internal view returns (address) {

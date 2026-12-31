@@ -10,10 +10,17 @@ const hand = (say, scan = {}, note = '') => ({
 })
 const verdict = (say, v) => ({ do: 'verdict', say, verdict: { completeHandover: false, ...v } })
 
-const goodDelivery = [
+const toTheDoor = [
   hand('The seller hands a sealed box to the warehouse. Both sign what they see.', {}, 'Box sealed, no marks'),
   hand('The courier collects it. The weight matches and the seal is whole.', {}, 'Picked up from dock 4'),
-  hand('The buyer receives it. The seller is paid 70% now, because their bond covers any refund.', {}, 'Left with buyer'),
+]
+const goodDelivery = [
+  ...toTheDoor,
+  hand('The buyer takes the box without opening it. The seller gets 50% now, and their bond covers any refund.', {}, 'Left sealed with buyer'),
+]
+const openedDelivery = [
+  ...toTheDoor,
+  hand('The buyer and courier open it together and sign that it is fine. That proof pays the seller 90% now.', { opened: true }, 'Opened at the door, all fine'),
 ]
 
 export const STORIES = [
@@ -22,7 +29,7 @@ export const STORIES = [
     title: 'Crushed at the warehouse',
     blurb: 'A return comes back broken. Everyone would normally blame the buyer.',
     steps: [
-      ...goodDelivery,
+      ...openedDelivery,
       hand('The buyer changes their mind and sends it back, still perfect.', {}, 'Unused, returning'),
       hand('The courier drops it at the return desk. Still perfect.', {}, 'Return desk, no marks'),
       hand('The seller gets it back with a crushed corner, and will not sign for "Perfect".',
@@ -52,7 +59,7 @@ export const STORIES = [
       hand('The box looks perfect, but the courier\'s scale says it weighs 510 g less.', { weightGrams: 310 }, 'Sealed, feels light'),
       hand('The warehouse takes it in. The weight clue already points to the buyer.', { weightGrams: 310 }, 'Return desk'),
       hand('The seller receives the sealed box.', { weightGrams: 310 }, 'Received sealed'),
-      { do: 'dispute', by: P.Seller, say: 'The seller opens it and finds a brick.', note: 'Brick, no headphones' },
+      { do: 'dispute', by: P.Seller, say: 'The seller opens it and finds a brick.', problem: 1, note: 'Brick, no headphones' },
       { do: 'draw', say: 'Three jurors are drawn at random.' },
       verdict('The jurors see the photos and the weight change at the buyer\'s door.', { liable: P.Buyer, condition: C.Lost }),
       { do: 'settle', by: P.Seller, say: 'The seller keeps the full price. The courier and the warehouse are cleared.' },
@@ -64,7 +71,7 @@ export const STORIES = [
     blurb: 'The courier has it, then nobody does. No one files a claim.',
     sandboxOnly: true,
     steps: [
-      ...goodDelivery.slice(0, 2),
+      ...toTheDoor,
       { do: 'skip', days: 3, say: 'Two days pass with no handover. The clock runs out while the courier has the item.' },
       { do: 'settle', by: P.Buyer, say: 'Anyone can now close the order. The buyer is refunded and the courier pays the seller.' },
     ],

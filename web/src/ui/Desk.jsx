@@ -6,6 +6,7 @@ import {
   CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
 } from '../domain.js'
 
+const PROBLEMS = ['Damaged', 'Swapped for something else', 'Fake', 'Another seller\'s stock']
 const TAB_NAMES = { handover: 'Hand over', dispute: 'Report a problem', settle: 'Close the order', skip: 'Skip time' }
 
 /** The one place where the next thing happens. A story step only pre-fills it. */
@@ -99,6 +100,9 @@ function Handover({ order, step, client, chip, act, busy }) {
         <label>Weight in grams <input type="number" min="1" max="100000" value={scan.weightGrams} onChange={(e) => set({ weightGrams: Math.max(0, Math.min(100000, Math.round(Number(e.target.value)))) })} /></label>
       </div>
       <Evidence {...{ note, setNote, photo, setPhoto }} />
+      {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
+        <p><strong>Open it together: the seller gets 90% now. Leave it sealed: 50% now.</strong></p>
+      )}
       {scan.condition > order.condition && <p className="warn">Signing this makes the {partyName(giver).toLowerCase()} liable, because the item got worse while they had it.</p>}
       <div className="row">
         <button className="go" disabled={Boolean(busy)} onClick={run(chip)}>{busy ?? 'Sign and hand over'}</button>
@@ -114,6 +118,7 @@ function Report({ order, step, client, act, busy }) {
   const [by, setBy] = useState(step?.by ?? (free.includes(holderAt(order.nextLeg)) ? holderAt(order.nextLeg) : free[0]))
   const [note, setNote] = useState(step?.note ?? '')
   const [photo, setPhoto] = useState('')
+  const [problem, setProblem] = useState(step?.problem ?? 0)
   if (!free.length) return <p>Everyone has already used their one report on this order.</p>
   return (
     <>
@@ -123,9 +128,14 @@ function Report({ order, step, client, act, busy }) {
           {free.map((i) => <option key={i} value={i}>{partyName(i)}</option>)}
         </select>
       </label>
+      <label className="field">What is wrong?
+        <select value={problem} onChange={(e) => setProblem(Number(e.target.value))}>
+          {PROBLEMS.map((name, i) => <option key={name} value={i}>{name}</option>)}
+        </select>
+      </label>
       <Evidence {...{ note, setNote, photo, setPhoto }} />
       <p>The report costs {rupees(order.price / 20n)} for the jury. A seller, warehouse or courier found at fault pays it back.</p>
-      <button className="go" disabled={Boolean(busy)} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: saveEvidence({ note, photo }) }))}>
+      <button className="go" disabled={Boolean(busy)} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: saveEvidence({ note: `${PROBLEMS[problem]}: ${note}`, photo }) }))}>
         {busy ?? 'Report it to a jury'}
       </button>
     </>
@@ -192,7 +202,7 @@ function Jury({ order, step, client, act, busy }) {
       <label className="field">What happened?
         <select value={verdict.liable} onChange={(e) => setVerdict({ ...verdict, liable: Number(e.target.value), condition: Math.max(verdict.condition, Math.min(3, order.condition + 1)) })}>
           <option value={PARTY.None}>There is no new damage</option>
-          <option value={PARTY.Unknown}>The damage is real, but nobody can say who did it</option>
+          <option value={PARTY.Unknown} disabled={order.clue > 3 && order.suspects.every((i) => i === PARTY.Buyer)}>The damage is real, but nobody can say who did it</option>
           {held.map((i) => <option key={i} value={i}>The {partyName(i).toLowerCase()} did it</option>)}
         </select>
       </label>

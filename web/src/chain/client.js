@@ -223,7 +223,7 @@ export class Client {
       condition: Number(order.condition),
       startCondition: Number(order.startCondition),
       deadline: Number(order.deadline),
-      advancePaid: order.advancePaid,
+      advanceBps: Number(order.advanceBps),
       liabilityBps: order.liabilityBps.map(Number),
       suspects: PARTIES.map((_, i) => i).filter((i) => Number(order.suspects) & (1 << i)),
       clue: Number(order.clue),

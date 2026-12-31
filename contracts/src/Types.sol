@@ -44,7 +44,7 @@ struct Order {
     uint32 legTimeout;
     Condition condition; // last condition both sides signed, or the jury set
     Condition startCondition; // condition when listed
-    bool advancePaid;
+    uint16 advanceBps; // share of the price the seller was paid at delivery
     uint40 listedBlock; // lets a client find this order's events without an indexer
     address courier;
     address tag; // address of the key inside the item's NFC chip

@@ -8,7 +8,7 @@ Record the browser at 1280 by 800 or larger. Use the **Sepolia testnet** tab for
 | 0:25 | Home page | "Who broke it? is an escrow that follows the parcel. Everyone who touches it puts up a bond and signs what they see." |
 | 0:35 | Sepolia, open **Broken inside a sealed box** | "The buyer's money is in the contract. Each handover needs three signatures: the giver, the receiver, and a chip in the item. The chip is simulated here." |
 | 0:55 | Press **Try it with a copied tag** | "A copied label does not work. Only the real chip can sign." |
-| 1:05 | Three handovers | "Everyone signs that the outside looks perfect. The box is sealed, so we do not pretend they saw inside. At delivery the seller gets 70% at once, because their bond covers a refund." |
+| 1:05 | Three handovers | "Everyone signs that the outside looks perfect. The box is sealed, so we do not pretend they saw inside. At delivery the seller gets half at once. If the buyer and courier had opened it together, it would be 90%." |
 | 1:35 | Report, draw, verdict | "The buyer opens it, and it is broken. Three jurors are drawn at random. They agree the damage is real, but there is no clue who did it." |
 | 2:00 | Close and pay | "So the contract splits the loss by track record. A firm that breaks more parcels pays more of every unexplained loss. The buyer is made whole." |
 | 2:15 | Click a **Transaction** link | "This is all on Sepolia." |

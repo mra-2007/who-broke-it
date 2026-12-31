@@ -13,7 +13,7 @@ contract CustodyEscrowTest is Base {
 
     function test_PerfectDelivery_PaysSellerEarlyThenInFull() public {
         uint256 id = _deliver(Condition.Perfect);
-        assertEq(_worth(seller.addr), START + 0.7 ether, "70% at delivery");
+        assertEq(_worth(seller.addr), START + 0.5 ether, "half at a sealed delivery");
 
         vm.warp(block.timestamp + RETURN_WINDOW + 1);
         escrow.settle(id);
@@ -21,6 +21,23 @@ contract CustodyEscrowTest is Base {
         assertEq(escrow.available(warehouse.addr), START);
         assertEq(escrow.available(courier.addr), START);
         assertEq(escrow.passportOf(tag.addr).owner, buyer.addr, "item now belongs to the buyer");
+    }
+
+    function test_OpeningAtTheDoorUnlocks90Percent_AndARefundIsStillCovered() public {
+        uint256 id = _listAndBuy();
+        _hand(id, Condition.Perfect);
+        _hand(id, Condition.Perfect);
+        Scan memory s = _scan(Condition.Perfect);
+        s.opened = true;
+        _hand(id, s);
+        assertEq(_worth(seller.addr), START + 0.9 ether);
+        for (uint256 i; i < 3; ++i) {
+            _hand(id, Condition.Perfect);
+        }
+        vm.prank(seller.addr);
+        escrow.settle(id);
+        assertEq(escrow.available(buyer.addr), PRICE);
+        assertEq(escrow.available(seller.addr), START);
     }
 
     function test_BuyerCanConfirmEarly() public {
@@ -39,7 +56,7 @@ contract CustodyEscrowTest is Base {
         _hand(id, Condition.Perfect);
         _hand(id, Condition.Perfect);
         _hand(id, Condition.Damaged);
-        assertFalse(escrow.getOrder(id).advancePaid, "no early payout on a damaged delivery");
+        assertEq(escrow.getOrder(id).advanceBps, 0, "no early payout on a damaged delivery");
         vm.prank(buyer.addr);
         escrow.settle(id);
         assertEq(escrow.available(courier.addr), START - 0.6 ether);
@@ -516,8 +533,12 @@ contract CustodyEscrowTest is Base {
         uint256 legs = bound(stopAt, 0, 6);
         for (uint256 leg; leg < legs; ++leg) {
             c = uint8(bound(raw[leg], c, 3));
-            _hand(id, Condition(c));
+            Scan memory s = _scan(Condition(c));
+            s.opened = leg == 2 && raw[0] % 2 == 0;
+            _hand(id, s);
         }
+        // Once opened at the door, only the buyer is a suspect, so "unknown" is not a verdict.
+        bool canSplit = legs != 3 || raw[0] % 2 == 1;
         if (jury % 2 == 0 && c < 3) {
             _dispute(id, seller.addr);
             total += FEE;
@@ -525,7 +546,12 @@ contract CustodyEscrowTest is Base {
             uint256 maxParty = legs > 3 ? 3 : legs;
             _resolve(
                 id,
-                Verdict(jury % 3 == 0 ? Party.Unknown : Party(bound(jury, 0, maxParty)), Condition(c + 1), false, 0),
+                Verdict(
+                    jury % 3 == 0 && canSplit ? Party.Unknown : Party(bound(jury, 0, maxParty)),
+                    Condition(c + 1),
+                    false,
+                    0
+                ),
                 2 + jury % 3 / 2
             );
         }

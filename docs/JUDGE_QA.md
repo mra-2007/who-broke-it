@@ -10,7 +10,7 @@
 
 **Can a bad firm start again under a new address?** Yes, but a new address starts with a 2% assumed loss rate, so it gains only down to that level, and loses any good history.
 
-**Can the seller take the 70% and run?** No. The seller's bond is larger than the price and stays locked until the order closes.
+**Can the seller take the early payment and run?** No. The seller's bond is larger than the price and stays locked until the order closes.
 
 **Can the claimant choose the jury?** No. The draw uses the hash of a block that comes after the claim. A block proposer has slight influence, so production should use a verifiable random function.
 
