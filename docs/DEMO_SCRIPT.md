@@ -1,4 +1,4 @@
-# Demo video script, about 3 minutes 30 seconds
+# Demo video script, about 4 minutes
 
 Record the browser at 1280 by 800 or larger. Use the **Sepolia testnet** tab for the first case, so that judges see real transactions. You can cut the 12-second waits while editing.
 
@@ -9,7 +9,7 @@ Record the browser at 1280 by 800 or larger. Use the **Sepolia testnet** tab for
 | 0:35 | Sepolia, open **Broken inside a sealed box** | "The buyer's money is in the contract. Each handover needs three signatures: the giver, the receiver, and a chip in the item. The chip is simulated here." |
 | 0:55 | Press **Try it with a copied tag** | "A copied label does not work. Only the real chip can sign." |
 | 1:05 | Three handovers | "Everyone signs that the outside looks perfect. The box is sealed, so we do not pretend they saw inside. At delivery the seller gets half at once. If the buyer and courier had opened it together, it would be 90%." |
-| 1:35 | Report, draw, verdict | "The buyer opens it, and it is broken. Three jurors are drawn at random. They agree the damage is real, but there is no clue who did it." |
+| 1:35 | Report, draw, verdict | "The buyer opens it, and the saucer is cracked. An AI check on the buyer's own device lines up the photo with the one taken before sealing, and marks what changed. The photos are not uploaded. Only the report's fingerprint goes on the chain, so any juror can run the same model and check it. Three jurors are drawn at random. They agree the damage is real, but there is no clue who did it." |
 | 2:00 | Close and pay | "So the contract splits the loss by track record. A firm that breaks more parcels pays more of every unexplained loss. The buyer is made whole." |
 | 2:15 | Click a **Transaction** link | "This is all on Sepolia." |
 | 2:25 | Practice, **A brick in the return** | "It protects sellers too. This buyer sends back a brick. The scale shows the box is 510 grams lighter at the buyer's door, so the clue points to the buyer. The courier and warehouse are cleared." |

@@ -50,7 +50,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
       <div className="case-head">
         <button className="plain" onClick={back}>All cases</button>
         <h1>{story?.title ?? `Order ${order.id}`}</h1>
-        <p>Order {order.id}, {rupees(order.price)} headphones{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
+        <p>Order {order.id}, {rupees(order.price)} cup and saucer{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
       </div>
       <Route order={order} />
       {error && <p className="error" role="alert">{error}</p>}

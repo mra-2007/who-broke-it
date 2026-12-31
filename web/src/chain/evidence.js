@@ -11,18 +11,30 @@ const load = () => {
   }
 }
 
-export function fingerprint({ salt, photo, note }) {
-  return keccak256(concat([salt, keccak256(toUtf8Bytes(photo ?? '')), keccak256(toUtf8Bytes(note ?? ''))]))
+const hashOf = (text) => keccak256(toUtf8Bytes(text ?? ''))
+
+export function fingerprint({ salt, photo, note, check }) {
+  return keccak256(concat([salt, hashOf(photo), hashOf(note), hashOf(check ? JSON.stringify(check) : '')]))
 }
 
-/** Saves the evidence locally and returns the hash to sign. The salt stops anyone guessing notes. */
-export function saveEvidence({ photo = '', note = '' }) {
-  const item = { salt: hexlify(randomBytes(32)), photo, note }
+/**
+ * Saves the evidence locally and returns the hash to sign. The salt stops anyone guessing notes.
+ * @param check the AI photo report, if one was made: `{ before, report }`, where `before` is the hash
+ *        of the evidence that holds the earlier photo
+ */
+export function saveEvidence({ photo = '', note = '', check = null }) {
+  const item = { salt: hexlify(randomBytes(32)), photo, note, check }
   const hash = fingerprint(item)
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...load(), [hash]: item }))
-  } catch {
-    // Storage full or blocked: the hash is still valid, only the local copy is missing.
+  let all = Object.entries({ ...load(), [hash]: item })
+  while (all.length) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(all)))
+      break
+    } catch {
+      // Storage is full: forget the oldest half. If it is blocked, this ends with nothing saved,
+      // and the hash is still valid.
+      all = all.slice(Math.ceil(all.length / 2))
+    }
   }
   return hash
 }
@@ -36,7 +48,7 @@ export function readEvidence(hash) {
 /** Shrinks a photo so that it fits in browser storage. */
 export async function shrinkPhoto(file) {
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)

@@ -2,16 +2,17 @@
 // contract decides what happens.
 import { CONDITION as C, NORMAL_WEIGHT, PARTY as P } from './domain.js'
 
-const hand = (say, scan = {}, note = '') => ({
+const hand = (say, scan = {}, note = '', photo = null) => ({
   do: 'handover',
   say,
   note,
+  photo,
   scan: { condition: C.Perfect, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, ...scan },
 })
 const verdict = (say, v) => ({ do: 'verdict', say, verdict: { completeHandover: false, ...v } })
 
 const toTheDoor = [
-  hand('The seller hands a sealed box to the warehouse. Both sign what they see.', {}, 'Box sealed, no marks'),
+  hand('The seller hands a sealed box to the warehouse. They photograph the item before it is sealed.', {}, 'Photo taken before sealing', 'cup.jpg'),
   hand('The courier collects it. The weight matches and the seal is whole.', {}, 'Picked up from dock 4'),
 ]
 const goodDelivery = [
@@ -32,8 +33,8 @@ export const STORIES = [
       ...openedDelivery,
       hand('The buyer changes their mind and sends it back, still perfect.', {}, 'Unused, returning'),
       hand('The courier drops it at the return desk. Still perfect.', {}, 'Return desk, no marks'),
-      hand('The seller gets it back with a crushed corner, and will not sign for "Perfect".',
-        { condition: C.Damaged }, 'Corner crushed, forklift mark'),
+      hand('The seller gets it back with a cracked saucer, and will not sign for "Perfect".',
+        { condition: C.Damaged }, 'Box crushed, saucer cracked', 'cup-cracked.jpg'),
       { do: 'settle', by: P.Seller, say: 'It was perfect going into the warehouse and damaged coming out. Close the order.' },
     ],
   },
@@ -44,7 +45,7 @@ export const STORIES = [
     seedCourierRecord: true,
     steps: [
       ...goodDelivery,
-      { do: 'dispute', by: P.Buyer, say: 'The buyer opens the box and finds the headphones snapped in half.', note: 'Snapped headband, unboxing video' },
+      { do: 'dispute', by: P.Buyer, say: 'The buyer opens the box and finds a cracked saucer.', note: 'Unboxing photo', photo: 'cup-cracked.jpg' },
       { do: 'draw', say: 'Three jurors are drawn at random. The draw uses a block that did not exist when the claim was made.' },
       verdict('The jurors agree the damage is real, but no clue shows who did it.', { liable: P.Unknown, condition: C.Damaged }),
       { do: 'settle', by: P.Buyer, say: 'The loss is split by track record, so the firm that breaks more parcels pays more. The buyer pays nothing.' },
@@ -53,13 +54,13 @@ export const STORIES = [
   {
     id: 'brick',
     title: 'A brick in the return',
-    blurb: 'The buyer keeps the headphones and sends back something else.',
+    blurb: 'The buyer keeps the cup and sends back something else.',
     steps: [
       ...goodDelivery,
       hand('The box looks perfect, but the courier\'s scale says it weighs 510 g less.', { weightGrams: 310 }, 'Sealed, feels light'),
       hand('The warehouse takes it in. The weight clue already points to the buyer.', { weightGrams: 310 }, 'Return desk'),
       hand('The seller receives the sealed box.', { weightGrams: 310 }, 'Received sealed'),
-      { do: 'dispute', by: P.Seller, say: 'The seller opens it and finds a brick.', problem: 1, note: 'Brick, no headphones' },
+      { do: 'dispute', by: P.Seller, say: 'The seller opens it and finds a brick.', problem: 1, note: 'Brick, no cup', photo: 'brick.jpg' },
       { do: 'draw', say: 'Three jurors are drawn at random.' },
       verdict('The jurors see the photos and the weight change at the buyer\'s door.', { liable: P.Buyer, condition: C.Lost }),
       { do: 'settle', by: P.Seller, say: 'The seller keeps the full price. The courier and the warehouse are cleared.' },

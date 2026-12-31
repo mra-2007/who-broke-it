@@ -71,6 +71,20 @@ A bond is the price plus three jury fees. One party can cause at most 100% of th
 - Jurors can also complete a handover that the receiver wrongly refuses to sign. Without that, a buyer could ruin a courier by never answering the door.
 - If jurors never answer, the signed record stands and the fee is returned.
 
+## AI photo check
+
+The model is MobileNet v1 (3.3 MB, trained by Google on everyday photos, used unchanged). It turns every 8 x 8 pixel cell of a photo into a description, and code in `web/src/ai/compare.js` does the rest:
+
+1. Compare whole-picture descriptions. Below 0.70 similarity it reports a different item. Between 0.70 and 0.92 it says the photos cannot be compared.
+2. Match cells between the photos and find the shift, turn and zoom that lines them up.
+3. Redraw the first photo in the second one's position, compare cell by cell, and box the groups that differ.
+
+The report holds the model's hash, the similarity, the finding and the boxes. It is hashed together with the photo, the note and a random salt, and that hash goes on the chain with the claim. It runs on the CPU, not the graphics card, so that devices agree. A second run counts as confirmed if the finding is the same and the similarity is within 0.02.
+
+**What we measured.** On one sample photo, nine simulated re-takes (moved, turned, relit, noisy) had a peak change score of at most 0.12. Eight versions with drawn-on cracks and chips scored 0.27 or more. The limit is set at 0.17. Two different items scored 0.31 and 0.46 similarity, against at least 0.96 for the same item re-taken. This is a small test with drawn damage, not an accuracy figure.
+
+**What it cannot do.** It needs photos from a similar angle, can miss small or faint damage, and cannot tell a good fake from the real item.
+
 ## Security
 
 | Risk | Defence |
@@ -85,7 +99,7 @@ A bond is the price plus three jury fees. One party can cause at most 100% of th
 
 ## Privacy
 
-On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos and notes stay on the device. The salt stops anyone guessing a short note from its hash.
+On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos, notes and AI reports stay on the device. The salt stops anyone guessing a short note from its hash.
 
 Order prices and account activity are public, so a firm's volume can be estimated. Buyers should use a fresh address per order.
 
@@ -120,4 +134,4 @@ At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 978,000
 
 ## Next
 
-Real NFC chips, shock sensors inside the box as another clue, stablecoin payments, pooled bonds backed by insurers, and routes with several couriers.
+Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, pooled bonds backed by insurers, and routes with several couriers.

@@ -36,6 +36,16 @@ In both cases, the company that decides also runs the warehouse, picks the couri
 
 4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends.
 
+### The AI photo check
+
+When a dispute has a photo, a small vision model compares it with the photo from an earlier handover. It lines the two up, says whether it looks like a different item, and marks the areas that changed.
+
+- **It runs on the user's own device.** There is no server, API key or fee per check, and photos are never uploaded.
+- **Anyone can check it.** The report names the exact model by its hash, and the report's own hash goes on the chain with the claim. A juror with the photos can run the same model again and see whether it agrees.
+- **It never decides who pays.** It is evidence for the jurors.
+
+It marks areas that changed. It is not a trained damage detector, and it can miss small cracks. The sample photos in the app have their damage drawn on.
+
 ### Why the split matters
 
 It is easy to say "the last person who signed for it is liable". That fails on a sealed box, because a courier who signs "looks fine" has not seen inside. We record what each person could actually see. When damage is certain but its source is not, a firm that breaks more parcels carries more of each unexplained loss. No one has to prove a single case for a careless firm to pay more over time.
@@ -78,7 +88,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 ```bash
 npm install
 npm run test:contracts   # 42 Foundry tests, two of them fuzz tests
-npm run test:web         # the app's client against the in-page chain
+npm run test:web         # the app's client on the in-page chain, and the AI photo check
 npm run dev              # open the printed address
 ```
 
@@ -98,6 +108,7 @@ contracts/src/ItemRegistry.sol    item passports
 contracts/src/Vault.sol           balances and withdrawals
 contracts/test/                   Foundry tests
 web/src/chain/                    client, network, in-page chain, private evidence
+web/src/ai/                       photo check: model, alignment, comparison
 web/src/ui/                       the app
 docs/ARCHITECTURE.md              design, money flow, security, privacy, cost, limits
 ```
@@ -106,4 +117,4 @@ docs/ARCHITECTURE.md              design, money flow, security, privacy, cost, l
 
 This is an unaudited prototype for test money only. Known limits are listed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#limits).
 
-MIT licence.
+MIT licence. The vision model is Google's MobileNet v1 (Apache 2.0), and the sample photos are CC0. See the NOTICE files in `web/public`.

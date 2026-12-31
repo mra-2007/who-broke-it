@@ -19,6 +19,6 @@
     "forge-std": "github:foundry-rs/forge-std#v1.11.0"
   },
   "overrides": {
-    "ws": "^8.24.0"
+    "ws": "^8.23.4"
   }
 }

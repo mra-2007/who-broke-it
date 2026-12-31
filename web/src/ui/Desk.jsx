@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
-import { saveEvidence, shrinkPhoto } from '../chain/evidence.js'
+import { readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
+import { PhotoCheck } from './PhotoCheck.jsx'
 import {
   CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
 } from '../domain.js'
@@ -40,25 +41,52 @@ export function Desk({ order, step, client, chip, act, busy, onSkip }) {
   )
 }
 
-function Evidence({ note, setNote, photo, setPhoto }) {
+/** The newest earlier evidence of this order that has a photo on this device. */
+function earlierPhoto(order) {
+  const hashes = order.history.map((e) => (e.name === 'HandedOver' ? e.args.scan.evidence : e.name === 'DisputeOpened' ? e.args.evidence : null))
+  for (const hash of hashes.reverse()) {
+    const photo = hash && readEvidence(hash)?.photo
+    if (photo) return { hash, photo }
+  }
+  return null
+}
+
+/** Note, photo and AI check of one step. `save` returns the hash that goes on the chain. */
+function useEvidence(order, step) {
+  const [note, setNote] = useState(step?.note ?? '')
+  const [photo, setPhoto] = useState('')
+  const [report, setReport] = useState(undefined)
   const [failed, setFailed] = useState(false)
-  const pick = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
+  const [earlier] = useState(() => earlierPhoto(order))
+  const read = async (blob) => {
     try {
-      setPhoto(await shrinkPhoto(file))
+      setPhoto(await shrinkPhoto(blob))
       setFailed(false)
     } catch {
       setFailed(true)
     }
   }
+  const sample = step?.photo
+  useEffect(() => {
+    if (sample) fetch(`./samples/${sample}`).then((r) => r.blob()).then(read).catch(() => setFailed(true))
+  }, [sample])
+  const comparing = Boolean(photo && earlier)
+  return {
+    note, setNote, photo, read, failed, sample, earlier, comparing, setReport,
+    pending: Boolean(sample && !photo && !failed) || (comparing && report === undefined),
+    save: (prefix = '') =>
+      saveEvidence({ note: prefix + note, photo, check: comparing && report ? { before: earlier.hash, report } : null }),
+  }
+}
+
+function Evidence({ evidence: e }) {
   return (
     <div className="evidence">
-      <label>Note<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <label>Photo<input type="file" accept="image/*" onChange={pick} /></label>
-      {photo && <img src={photo} alt="Your evidence" />}
-      {failed && <p>That file could not be read as a photo.</p>}
-      <p>Photos and notes stay on this device. Only a fingerprint goes on the chain.</p>
+      <label>Note<input value={e.note} onChange={(ev) => e.setNote(ev.target.value)} /></label>
+      <label>{e.sample ? 'Use your own photo' : 'Photo'}<input type="file" accept="image/*" onChange={(ev) => ev.target.files[0] && e.read(ev.target.files[0])} /></label>
+      {e.comparing ? <PhotoCheck before={e.earlier.photo} after={e.photo} onReport={e.setReport} /> : e.photo && <img src={e.photo} alt="Your evidence" />}
+      {e.failed && <p>That photo could not be read.</p>}
+      <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
     </div>
   )
 }
@@ -84,12 +112,11 @@ function Handover({ order, step, client, chip, act, busy }) {
     condition: order.condition, sealIntact: true, opened: false, weightGrams: order.weightGrams || NORMAL_WEIGHT,
   }
   const [scan, setScan] = useState({ ...start, condition: Math.max(start.condition, order.condition) })
-  const [note, setNote] = useState(step?.note ?? '')
-  const [photo, setPhoto] = useState('')
+  const evidence = useEvidence(order, step)
   const set = (patch) => setScan({ ...scan, ...patch })
   const run = (withChip) => () =>
     act('Signing and sending', () =>
-      client.handover({ orderId: order.id, leg, scan: { ...scan, evidence: saveEvidence({ note, photo }) }, chip: withChip }))
+      client.handover({ orderId: order.id, leg, scan: { ...scan, evidence: evidence.save() }, chip: withChip }))
   return (
     <>
       <h2>{LEG_NAMES[leg]}: {partyName(giver).toLowerCase()} to {partyName(receiver).toLowerCase()}</h2>
@@ -99,13 +126,13 @@ function Handover({ order, step, client, chip, act, busy }) {
         <label><input type="checkbox" checked={scan.opened} onChange={(e) => set({ opened: e.target.checked })} /> Box was opened and checked</label>
         <label>Weight in grams <input type="number" min="1" max="100000" value={scan.weightGrams} onChange={(e) => set({ weightGrams: Math.max(0, Math.min(100000, Math.round(Number(e.target.value)))) })} /></label>
       </div>
-      <Evidence {...{ note, setNote, photo, setPhoto }} />
+      <Evidence evidence={evidence} />
       {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
         <p><strong>Open it together: the seller gets 90% now. Leave it sealed: 50% now.</strong></p>
       )}
       {scan.condition > order.condition && <p className="warn">Signing this makes the {partyName(giver).toLowerCase()} liable, because the item got worse while they had it.</p>}
       <div className="row">
-        <button className="go" disabled={Boolean(busy)} onClick={run(chip)}>{busy ?? 'Sign and hand over'}</button>
+        <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={run(chip)}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign and hand over')}</button>
         <button className="plain" disabled={Boolean(busy)} onClick={run(client.makeChip('a copied sticker'))}>Try it with a copied tag</button>
       </div>
       <p>Three signatures are needed: {partyName(giver).toLowerCase()}, {partyName(receiver).toLowerCase()} and the chip in the item. The chip is simulated in this demo.</p>
@@ -116,8 +143,7 @@ function Handover({ order, step, client, chip, act, busy }) {
 function Report({ order, step, client, act, busy }) {
   const free = PARTIES.map((_, i) => i).filter((i) => !(order.dispute.claimedBy & (1 << i)))
   const [by, setBy] = useState(step?.by ?? (free.includes(holderAt(order.nextLeg)) ? holderAt(order.nextLeg) : free[0]))
-  const [note, setNote] = useState(step?.note ?? '')
-  const [photo, setPhoto] = useState('')
+  const evidence = useEvidence(order, step)
   const [problem, setProblem] = useState(step?.problem ?? 0)
   if (!free.length) return <p>Everyone has already used their one report on this order.</p>
   return (
@@ -133,10 +159,10 @@ function Report({ order, step, client, act, busy }) {
           {PROBLEMS.map((name, i) => <option key={name} value={i}>{name}</option>)}
         </select>
       </label>
-      <Evidence {...{ note, setNote, photo, setPhoto }} />
+      <Evidence evidence={evidence} />
       <p>The report costs {rupees(order.price / 20n)} for the jury. A seller, warehouse or courier found at fault pays it back.</p>
-      <button className="go" disabled={Boolean(busy)} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: saveEvidence({ note: `${PROBLEMS[problem]}: ${note}`, photo }) }))}>
-        {busy ?? 'Report it to a jury'}
+      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: evidence.save(`${PROBLEMS[problem]}: `) }))}>
+        {busy ?? (evidence.pending ? 'Checking the photo' : 'Report it to a jury')}
       </button>
     </>
   )
@@ -163,6 +189,20 @@ function Skip({ order, client, act, busy, onSkip }) {
       <h2>Let the clock run out</h2>
       <p>The {partyName(holderAt(order.nextLeg)).toLowerCase()} has the item. This jumps ahead {days} days, which only the practice chain can do.</p>
       <button className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Skipping ahead', () => client.sandbox.skipTime(days * 86400))) onSkip() }}>{busy ?? `Skip ${days} days`}</button>
+    </>
+  )
+}
+
+/** What the jury was sent: the claim, the photos and the AI report, checked against the chain. */
+function Claim({ order }) {
+  const opened = order.history.filter((e) => e.name === 'DisputeOpened').at(-1)
+  const [claim] = useState(() => readEvidence(opened.args.evidence))
+  const [before] = useState(() => (claim?.check ? readEvidence(claim.check.before) : null))
+  if (!claim) return <p>The claim's evidence is not on this device.</p>
+  return (
+    <>
+      <p>The claim: “{claim.note}” {claim.matches ? 'It matches the fingerprint on the chain.' : 'It does not match the fingerprint on the chain.'}</p>
+      {before?.photo && <PhotoCheck before={before.photo} after={claim.photo} saved={claim.check.report} />}
     </>
   )
 }
@@ -199,6 +239,7 @@ function Jury({ order, step, client, act, busy }) {
     <section className="panel desk">
       {step?.say && <p className="say">{step.say}</p>}
       <h2>The jury decides</h2>
+      <Claim order={order} />
       <label className="field">What happened?
         <select value={verdict.liable} onChange={(e) => setVerdict({ ...verdict, liable: Number(e.target.value), condition: Math.max(verdict.condition, Math.min(3, order.condition + 1)) })}>
           <option value={PARTY.None}>There is no new damage</option>

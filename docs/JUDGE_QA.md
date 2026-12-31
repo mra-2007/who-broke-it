@@ -21,3 +21,9 @@
 **Who pays the gas?** Anyone can relay a handover, so the platform or a relayer can pay. Workers only sign.
 
 **How is this different from "the last person to accept is liable"?** That rule charges a courier for something inside a sealed box that they could not have seen. We record what each person could see, use the seal and weight as clues, and split by track record when there are none.
+
+**What does the AI do, and why trust it?** It compares two photos and marks what changed. You do not have to trust it: the model is public and named by its hash, the report is fixed on the chain, and anyone with the photos can run it again. It never moves money.
+
+**How accurate is the AI?** We tested it on one sample photo with drawn damage, so we do not claim an accuracy figure. It is good at "this is a different item" and weaker on small cracks.
+
+**What does the AI cost?** Nothing per check. It is a 3.3 MB download that runs on the user's device.

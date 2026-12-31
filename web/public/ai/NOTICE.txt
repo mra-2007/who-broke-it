@@ -1,0 +1,4 @@
+model.json and weights.bin are the first 13 blocks of MobileNet v1 (width 0.50), trained on ImageNet
+and published by Google under the Apache License 2.0:
+https://storage.googleapis.com/tfjs-models/tfjs/mobilenet_v1_0.50_224/model.json
+Changes: the classifier was removed and the input size set to 320 x 320. The weights are unchanged.
