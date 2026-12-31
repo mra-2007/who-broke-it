@@ -5,6 +5,7 @@ import { JURY, acceptAll, acceptAndKeep, acceptOffer, makeOffer, nextTask } from
 import { shareAfter } from '../risk.js'
 import { ROLES } from '../roles.js'
 import { Label, Mini, Stage } from './Stage.jsx'
+import { Fingerprint } from './Fingerprint.jsx'
 import { Jury, Report, Settle } from './Desk.jsx'
 import { Count, Payday, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
 
@@ -159,7 +160,7 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
               </ul>
             </>
           )}
-          {wallet ? <Label kind="Signed in with this key" name={role.name} code={wallet.address} /> : <Label kind="Five jurors in the pool" name="Three are drawn" code={client.jurors[0].address} />}
+          {wallet ? <Label kind={me === PARTY.Courier && client.isInsured(wallet.address) ? 'Signs with a fingerprint' : 'Signed in with this key'} name={role.name} code={wallet.address} /> : <Label kind="Five jurors in the pool" name="Three are drawn" code={client.jurors[0].address} />}
         </section>
         {current && (
           <Work key={`${current.order.id}-${current.task.kind}-${current.order.nextLeg}-${current.order.status}`}
@@ -188,6 +189,7 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
           </section>
         )}
       </div>
+      {me === PARTY.Courier && <Fingerprint client={client} book={book} act={act} busy={busy} />}
       {current && listing}
     </div>
   )
@@ -244,6 +246,7 @@ function Offer({ order, client, me, book, act, busy, instead = null }) {
       <h2>{instead ? 'Say what you see' : LEG_NAMES[leg]}</h2>
       <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend={`What do you see before it goes ${ROUTE[leg][0] === me ? `to the ${partyName(other).toLowerCase()}` : 'to you'}?`} />
       <Signatures leg={leg} signed={ROUTE[leg].map((p) => p === me && Boolean(busy))} />
+      {me === PARTY.Courier && client.isInsured(order.courier) && <Prompt />}
       <button data-guide="offer" className="go" disabled={Boolean(busy) || evidence.pending} onClick={sign}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign what I see')}</button>
       <p>Your signature costs nothing. Nothing goes on the chain until the {partyName(other).toLowerCase()} signs the same thing.</p>
     </>
@@ -272,6 +275,7 @@ function Answer({ order, client, chip, me, book, act, busy }) {
       )}
       {leg === 2 && Number(offer.scan.condition) === order.condition && order.liabilityBps.every((b) => b === 0) && <Payday order={order} opened={offer.scan.opened} />}
       <p className="say">{ROUTE[leg][1] === me ? 'Once you sign, the item is your responsibility.' : `Sign only if you agree with what the ${them} saw.`}</p>
+      {me === PARTY.Courier && client.isInsured(order.courier) && <Prompt />}
       <div className="row">
         <button data-guide="answer" className="go" disabled={Boolean(busy)} onClick={() => act('Signing and tapping the chip', () => acceptOffer(client, { orderId: order.id, offer, party: me, chip }))}>{busy ?? 'I see the same, sign'}</button>
         <button disabled={Boolean(busy)} onClick={() => setDisagree(true)}>I see something else</button>
@@ -286,6 +290,8 @@ function Answer({ order, client, chip, me, book, act, busy }) {
     </>
   )
 }
+
+const Prompt = () => <p>Your device will ask for your fingerprint, face or PIN.</p>
 
 /** What a firm takes on by signing, from the same formula as the contract. */
 function Risk({ order, scan, me }) {

@@ -4,6 +4,7 @@ import escrowArtifact from '../generated/CustodyEscrow.json' with { type: 'json'
 import funderArtifact from '../generated/CastFunder.json' with { type: 'json' }
 import batchArtifact from '../generated/Batch.json' with { type: 'json' }
 import { MULTICALL } from './network.js'
+import { deployInsured, insuredAccount, passkeyRole } from './passkey.js'
 import {
   CLOSE_TYPES, HANDOVER_TYPES, JUROR_BOND_WEI, JURY_WINDOW, LEG_TIMEOUT, PARTIES, PARTY, PRICE_WEI, REGISTER_TYPES, RETURN_WINDOW, ROUTE,
   VERDICT_TYPES,
@@ -31,6 +32,9 @@ export class Client {
       const make = (name) => new Wallet(keccak256(concat([operatorKey, hashText(name)])), provider)
       this.operator = new Wallet(operatorKey, provider)
       this.roles = ROLES.map(make)
+      // Every courier account that this browser can sign for. An order keeps the one it was listed with.
+      this.couriers = new Map([[this.roles[PARTY.Courier].address, this.roles[PARTY.Courier]]])
+      this.simpleCourier = this.roles[PARTY.Courier]
       this.jurors = JUROR_NAMES.map((n) => make(`juror:${n}`))
       this.makeChip = (label) => make(`chip:${label}`)
       this.signers = new Map(
@@ -41,6 +45,43 @@ export class Client {
 
   get canAct() {
     return Boolean(this.operator && this.address)
+  }
+
+  // ------------------------------------------------- a courier with a passkey
+
+  /** Adds a courier account whose bond an insurer pays and whose key is a passkey. */
+  addInsured({ address, passkey }) {
+    this.couriers.set(address, passkeyRole(address, passkey))
+  }
+
+  /** The insurer, played by the operator, opens the account and pays the first bond. */
+  async hireInsured(passkey) {
+    const bond = await this.reader.bondFor(PRICE_WEI)
+    const insurer = this.signers.get(this.operator.address)
+    try {
+      const address = await deployInsured(insurer, this.address, passkey, bond)
+      this.addInsured({ address, passkey })
+      return address
+    } catch (error) {
+      insurer.reset()
+      throw error
+    }
+  }
+
+  /** Chooses the courier for the next items that are listed. */
+  useCourier(address) {
+    this.roles[PARTY.Courier] = this.couriers.get(address)
+  }
+
+  isInsured(address) {
+    return Boolean(this.couriers?.has(address)) && address !== this.simpleCourier.address
+  }
+
+  /** Who signs for a party on this order. Only the courier can differ from order to order. */
+  async signerOf(party, orderId) {
+    if (party !== PARTY.Courier || this.couriers.size === 1) return this.roles[party]
+    const { courier } = await this.reader.getOrder(orderId)
+    return this.couriers.get(courier) ?? this.roles[party]
   }
 
   domain() {
@@ -84,8 +125,9 @@ export class Client {
    * What each demo account still needs, so setup can be repeated safely after an interruption.
    * @param jury true for the jurors, false for the four roles
    * @param parcels how many parcels the warehouse or the courier is about to accept
+   * @param courier which courier account, if it is not the one used for new items
    */
-  async castNeeds({ jury = false, parcels = 1 } = {}) {
+  async castNeeds({ jury = false, parcels = 1, courier = this.roles[PARTY.Courier].address } = {}) {
     const bond = await this.reader.bondFor(PRICE_WEI)
     const fee = await this.reader.juryFee(PRICE_WEI)
     const { maxFeePerGas } = await this.provider.getFeeData()
@@ -95,7 +137,7 @@ export class Client {
     // A disputed order costs the seller about 5 million, and a juror 0.6 million to join.
     // `full` is what a top-up brings the wallet to. Below `least`, one more story may not finish.
     const role = (i, name, spend, full, least) => ({
-      wallet: this.roles[i], name, bond: i === PARTY.Buyer ? 0n : i === PARTY.Seller ? bond : bond * BigInt(parcels), full: spend + gas(full), least: spend + gas(least),
+      wallet: i === PARTY.Courier ? this.couriers.get(courier) : this.roles[i], name, bond: i === PARTY.Buyer ? 0n : i === PARTY.Seller ? bond : bond * BigInt(parcels), full: spend + gas(full), least: spend + gas(least),
     })
     const plan = [
       role(0, 'seller', fee, 14_000_000, 7_000_000), // also relays the handovers
@@ -115,6 +157,7 @@ export class Client {
         ])
         if (seated) return { wallet, name, juror, seated, deposit: 0n, topUp: 0n }
         const deposit = available >= target ? 0n : target - available
+        if (this.isInsured(wallet.address)) return { wallet, name, deposit, topUp: 0n, insured: true }
         const topUp = balance >= deposit + least ? 0n : deposit + full - balance
         return { wallet, name, juror, seated, deposit, topUp }
       }),
@@ -129,6 +172,7 @@ export class Client {
   async prepareCast(onStep = () => {}, options = {}) {
     const needs = await this.castNeeds(options)
     const topUps = needs.filter((n) => n.topUp > 0n)
+    const cover = needs.filter((n) => n.insured && n.deposit > 0n)
     if (topUps.length) {
       onStep('Sending test ETH to the demo accounts')
       const total = topUps.reduce((sum, n) => sum + n.topUp, 0n)
@@ -148,12 +192,14 @@ export class Client {
     // Every account finishes before an error is reported, so that a retry sees the true balances.
     const results = await Promise.allSettled(
       needs.map(async (n) => {
+        if (n.insured) return
         if (n.deposit > 0n) await this.send(n.wallet, 'deposit', [], { value: n.deposit })
         if (n.juror && !n.seated) await this.send(n.wallet, 'joinJury')
       }),
     )
     const failed = results.find((r) => r.status === 'rejected')
     if (failed) throw failed.reason
+    for (const n of cover) await this.transact(this.operator, insuredAccount(n.wallet.address), 'fund', [], { value: n.deposit })
   }
 
   // ---------------------------------------------------------------- order
@@ -191,7 +237,7 @@ export class Client {
 
   /** Collects the three signatures for one handover. */
   async signHandover({ orderId, leg, scan, chip }) {
-    const signers = [...ROUTE[leg].map((party) => this.roles[party]), chip]
+    const signers = [...await Promise.all(ROUTE[leg].map((party) => this.signerOf(party, orderId))), chip]
     const [giver, receiver, tag] = await Promise.all(signers.map((w) => this.signScan({ orderId, leg, scan }, w)))
     return { giver, receiver, tag }
   }
@@ -246,7 +292,11 @@ export class Client {
   async dispute({ orderId, by, evidence }) {
     await this.prepareJury()
     const { price } = await this.reader.getOrder(orderId)
-    return this.send(this.roles[by], 'openDispute', [orderId, evidence], { value: await this.reader.juryFee(price) })
+    const who = await this.signerOf(by, orderId)
+    const value = await this.reader.juryFee(price)
+    // The insurer reports for its courier, because the courier's account holds no key of its own.
+    if (this.isInsured(who.address)) return this.transact(this.operator, insuredAccount(who.address), 'openDispute', [orderId, evidence], { value })
+    return this.send(who, 'openDispute', [orderId, evidence], { value })
   }
 
   /** Waits for the draw block to pass, then draws. */
@@ -273,7 +323,9 @@ export class Client {
   }
 
   settle(orderId, by) {
-    return this.send(this.roles[by], 'settle', [orderId])
+    // Whoever may close it, anyone can send it. An insured courier's account cannot send anything itself.
+    const wallet = this.signers.has(this.roles[by].address) ? this.roles[by] : this.roles[PARTY.Seller]
+    return this.send(wallet, 'settle', [orderId])
   }
 
   /** Moves an account's free money out of the contract and into its wallet. */
@@ -427,6 +479,8 @@ export function explainError(error) {
     WrongStatus: 'The order has moved on, so this step no longer applies.',
   }
   if (known[name]) return known[name]
+  if (error?.name === 'NotAllowedError') return 'The fingerprint step was cancelled, or this device does not have that key.'
+  if (['NotSupportedError', 'SecurityError', 'ConstraintError'].includes(error?.name)) return 'This browser cannot make a fingerprint key here. Try Chrome, Edge or Safari on a device with a screen lock.'
   if (error?.code === 'INSUFFICIENT_FUNDS') return 'The paying account needs more test ETH.'
   return error?.shortMessage ?? error?.message ?? 'Something went wrong.'
 }

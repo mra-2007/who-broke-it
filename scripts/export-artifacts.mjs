@@ -9,7 +9,7 @@ const out = join(root, 'out')
 const dest = join(root, 'web/src/generated')
 mkdirSync(dest, { recursive: true })
 
-for (const name of ['CustodyEscrow', 'CastFunder']) {
+for (const name of ['CustodyEscrow', 'CastFunder', 'InsuredCourier']) {
   const { abi, bytecode } = JSON.parse(readFileSync(join(out, `${name}.sol/${name}.json`)))
   writeFileSync(join(dest, `${name}.json`), JSON.stringify({ abi, bytecode: bytecode.object }))
 }

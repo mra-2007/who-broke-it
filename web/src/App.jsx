@@ -42,9 +42,12 @@ function linkTo(mode, view) {
 
 /** What only this browser knows: which story and chip belong to an order, and half-signed scans. */
 function openBook(client) {
+  const passkey = { get: () => store.get('passkey'), set: (k) => store.set('passkey', k) }
   if (client.sandbox) {
     const memory = {}
     return {
+      passkey,
+      couriers: { save: () => {} },
       recall: (id) => memory[id] ?? null,
       remember: (id, entry) => { memory[id] = entry },
       offers: createOffers({ get: (k) => memory[k], set: (k, v) => { memory[k] = v } }),
@@ -52,6 +55,8 @@ function openBook(client) {
   }
   const at = (id) => `${client.address}:${id}`
   return {
+    passkey,
+    couriers: { save: (list) => store.set(`couriers.${client.address}`, list) },
     recall: (id) => store.get('cases.live')?.[at(id)] ?? null,
     remember: (id, entry) => store.set('cases.live', { ...store.get('cases.live'), [at(id)]: entry }),
     offers: createOffers({ get: (k) => store.get(`${k}.${client.address}`), set: (k, v) => store.set(`${k}.${client.address}`, v) }),
@@ -73,7 +78,14 @@ async function startLive() {
   const published = await fetch('./deployment.json').then((r) => r.json()).catch(() => ({}))
   const own = store.get('deployment')
   const deployment = [own, published].find((d) => d?.address && d.code === CODE)
-  return new Client({ provider, address: deployment?.address ?? null, operatorKey: store.get('operator') })
+  const client = new Client({ provider, address: deployment?.address ?? null, operatorKey: store.get('operator') })
+  if (client.canAct) {
+    for (const c of store.get(`couriers.${client.address}`) ?? []) {
+      client.addInsured(c)
+      if (c.active) client.useCourier(c.address)
+    }
+  }
+  return client
 }
 
 /** Gives the courier one earlier damaged parcel, so that track records differ in the story. */
