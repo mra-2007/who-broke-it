@@ -66,3 +66,22 @@ test('the contract refuses every trick and nothing changes', async () => {
     console.log(trick.id, refused)
   }
 })
+
+test('preparing the accounts can be repeated after it stops halfway', async () => {
+  const { provider, sandbox } = await sandboxProvider()
+  const operator = Wallet.createRandom()
+  await sandbox.setBalance(operator.address, parseEther('0.05'))
+  const { address } = await Client.deploy(operator.connect(provider))
+  const c = new Client({ provider, sandbox, address, operatorKey: operator.privateKey })
+  const send = c.send.bind(c)
+  c.send = (w, method, ...rest) => (method === 'joinJury' ? Promise.reject(new Error('stopped')) : send(w, method, ...rest))
+  await assert.rejects(c.prepareCast(), /stopped/)
+  const before = await provider.getBalance(address)
+  c.send = send
+  await c.prepareCast()
+  assert.equal(await provider.getBalance(address), before) // no deposit was paid twice
+  assert.equal(Number(await c.reader.jurorCount()), 5)
+  await sandbox.setBalance(operator.address, 0n)
+  await sandbox.setBalance(c.roles[P.Seller].address, 0n)
+  await assert.rejects(c.prepareCast(), /more test ETH/)
+})

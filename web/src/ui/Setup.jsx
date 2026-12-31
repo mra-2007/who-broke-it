@@ -114,7 +114,7 @@ export function Setup({ client, store, reconnect, done }) {
         </li>
         <li data-off={!wallet}>
           <h2>Get free test ETH</h2>
-          <p>Paste the address into a faucet. You need about {formatEther(NEEDED)} ETH for everything.</p>
+          <p>Paste the address into a faucet. About 0.01 ETH covers the first order at today's gas price. {formatEther(NEEDED)} ETH leaves room for many more.</p>
           <p>{FAUCETS.map(([name, url]) => <a key={url} href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>
           {wallet && window.ethereum && <button onClick={fromMetaMask} disabled={Boolean(busy)}>Send it from my browser wallet</button>}
           {wallet && <p>Balance: <strong>{balance === null ? 'checking' : `${Number(formatEther(balance)).toFixed(4)} ETH`}</strong></p>}

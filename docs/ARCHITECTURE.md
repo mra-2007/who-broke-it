@@ -118,6 +118,8 @@ Gas per transaction, measured by running the app's own client on its in-page cha
 
 A disputed order adds a report, a jury draw (about 184,000) and a verdict.
 
+**Sepolia charges more for new storage than these figures.** We simulated the calls on the live testnet on 31 December 2026: listing 1,134,000, one handover about 190,000 to 207,000, a jury draw 706,000, a verdict 1,011,000 and settling 363,000. The real deployment used 34.3 million. The app sizes its accounts for this. A chain that uses the same pricing would cost more than the estimate below.
+
 At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 978,000 gas costs about $0.03, before the layer 2's data fee. A van-load of handovers can share one transaction, because `handover` does not care who sends it. In a test on the in-page chain, 20 handovers cost 83,907 gas each one by one and 52,091 each in one batch, which is 38% less. A handover with a wrong chip signature was skipped and the others were recorded. That test used a small copy of Multicall3's `aggregate3`, not the public deployment, and batching is not in the app yet.
 
 On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.

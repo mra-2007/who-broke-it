@@ -1,5 +1,5 @@
 // Everything the app does with the contract. It works the same on the sandbox and on Sepolia.
-import { Contract, ContractFactory, Interface, NonceManager, Wallet, id as hashText, keccak256, concat } from 'ethers'
+import { Contract, ContractFactory, formatEther, Interface, NonceManager, Wallet, id as hashText, keccak256, concat } from 'ethers'
 import escrowArtifact from '../generated/CustodyEscrow.json' with { type: 'json' }
 import funderArtifact from '../generated/CastFunder.json' with { type: 'json' }
 import {
@@ -10,6 +10,7 @@ import {
 export const escrowInterface = new Interface(escrowArtifact.abi)
 const ROLES = ['seller', 'warehouse', 'courier', 'buyer']
 export const JUROR_NAMES = ['Asha', 'Bilal', 'Chitra', 'Dev', 'Esther']
+const GAS_PRICE_FLOOR = 50_000_000n // 0.05 gwei, so that a jump in a tiny testnet fee does not stop an order
 const LOG_SPAN = 45_000 // public endpoints cap how many blocks one query may cover
 
 export class Client {
@@ -51,7 +52,9 @@ export class Client {
     const signer = this.signers.get(wallet.address)
     const contract = new Contract(this.address, escrowArtifact.abi, signer)
     try {
-      const tx = await contract[method](...args, overrides)
+      // Room above the estimate, because other people's transactions can change the cost in between.
+      const gasLimit = ((await contract[method].estimateGas(...args, overrides)) * 12n) / 10n
+      const tx = await contract[method](...args, { ...overrides, gasLimit })
       const receipt = await tx.wait()
       return { hash: receipt.hash, gasUsed: receipt.gasUsed, receipt }
     } catch (error) {
@@ -74,18 +77,21 @@ export class Client {
     const bond = await this.reader.bondFor(PRICE_WEI)
     const fee = await this.reader.juryFee(PRICE_WEI)
     const { maxFeePerGas } = await this.provider.getFeeData()
-    const gas = (units) => (maxFeePerGas ?? 1n) * BigInt(units)
+    const gasPrice = maxFeePerGas > GAS_PRICE_FLOOR ? maxFeePerGas : GAS_PRICE_FLOOR
+    const gas = (units) => gasPrice * BigInt(units)
+    // Gas units follow Sepolia, which charges far more for new storage than the practice chain does.
+    // A disputed order costs the seller about 5 million, and a juror 0.6 million to join.
     // `full` is what a top-up brings the wallet to. Below `least`, one more story may not finish.
     const role = (i, name, spend, full, least) => ({
       wallet: this.roles[i], name, bond: i === PARTY.Buyer ? 0n : bond, full: spend + gas(full), least: spend + gas(least),
     })
     const plan = [
-      role(0, 'seller', fee, 4_000_000, 2_200_000), // also relays the handovers
-      role(1, 'warehouse', fee, 600_000, 300_000),
-      role(2, 'courier', fee, 600_000, 300_000),
-      role(3, 'buyer', PRICE_WEI + fee, 900_000, 500_000),
+      role(0, 'seller', fee, 14_000_000, 7_000_000), // also relays the handovers
+      role(1, 'warehouse', fee, 2_000_000, 1_000_000),
+      role(2, 'courier', fee, 2_000_000, 1_000_000),
+      role(3, 'buyer', PRICE_WEI + fee, 3_000_000, 1_500_000),
       ...this.jurors.map((wallet, i) => ({
-        wallet, name: JUROR_NAMES[i], bond: JUROR_BOND_WEI, full: gas(300_000), least: gas(250_000), juror: true,
+        wallet, name: JUROR_NAMES[i], bond: JUROR_BOND_WEI, full: gas(2_000_000), least: gas(1_000_000), juror: true,
       })),
     ]
     return Promise.all(
@@ -109,6 +115,10 @@ export class Client {
     if (topUps.length) {
       onStep('Sending test ETH to the demo accounts')
       const total = topUps.reduce((sum, n) => sum + n.topUp, 0n)
+      const missing = total - (await this.provider.getBalance(this.operator.address))
+      if (missing > 0n) {
+        throw new Error(`Your test account needs about ${Number(formatEther(missing + missing / 10n)).toFixed(4)} more test ETH. Nothing was sent.`)
+      }
       const factory = new ContractFactory(
         funderArtifact.abi, funderArtifact.bytecode, this.signers.get(this.operator.address),
       )
@@ -118,12 +128,15 @@ export class Client {
       await funder.deploymentTransaction().wait()
     }
     onStep('Posting bonds and seating the jury')
-    await Promise.all(
+    // Every account finishes before an error is reported, so that a retry sees the true balances.
+    const results = await Promise.allSettled(
       needs.map(async (n) => {
         if (n.deposit > 0n) await this.send(n.wallet, 'deposit', [], { value: n.deposit })
         if (n.juror && !n.seated) await this.send(n.wallet, 'joinJury')
       }),
     )
+    const failed = results.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
   }
 
   // ---------------------------------------------------------------- order
