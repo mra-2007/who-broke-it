@@ -89,17 +89,20 @@ Order prices and account activity are public, so a firm's volume can be estimate
 
 ## Cost
 
-Measured with Foundry and the app, in gas:
+Gas per transaction, measured by running the app's own client on its in-page chain:
 
 | Step | Gas |
 |---|---|
-| List | about 264,000 |
-| Buy | about 57,000 (including the 21,000 base cost) |
-| One handover | about 98,000 |
-| Draw a jury | about 184,000 |
-| A full return with six handovers, start to finish | about 1.05 million |
+| Deploy (once) | 4,809,000 |
+| List, first time for an item | 259,000 |
+| Buy | 36,000 |
+| One handover | 64,000 to 101,000 |
+| Settle | 197,000 |
+| **A full return: list, buy, six handovers, settle** | **978,000** |
 
-At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 1.05 million gas costs about $0.03, before the layer 2's data fee. On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
+A disputed order adds a report, a jury draw (about 184,000) and a verdict.
+
+At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 978,000 gas costs about $0.03, before the layer 2's data fee. On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
 
 ## Limits
 
