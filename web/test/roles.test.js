@@ -129,4 +129,9 @@ test('the risk shown before signing is the share the contract takes', async () =
   await c.handover({ orderId, leg: 1, scan: BOX, chip })
   assert.ok(Math.abs(shown - Number((await c.reader.unknownShares(orderId))[P.Courier]) / 1e4) < 2e-4, String(shown))
   assert.equal(shareAfter(await look(), { ...BOX, opened: true }, P.Courier), 0)
+  // A broken seal or a changed weight points to the giver, so the receiver owes nothing for it.
+  for (const clue of [{ sealIntact: false }, { weightGrams: 400 }]) assert.equal(shareAfter(await look(), { ...BOX, ...clue }, P.Buyer), 0)
+  await c.handover({ orderId, leg: 2, scan: { ...BOX, sealIntact: false }, chip })
+  assert.deepEqual((await c.reader.unknownShares(orderId)).map(Number), [0, 0, 10000, 0])
+  assert.equal(shareAfter(await look(), BOX, P.Courier), 1)
 })

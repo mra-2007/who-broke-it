@@ -98,7 +98,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
 npm install
-npm run test:contracts   # 55 Foundry tests, three of them fuzz tests
+npm run test:contracts   # 62 Foundry tests, five of them fuzz tests
 npm run test:web         # the app's client on the in-page chain, and the AI photo check
 npm run dev              # open the printed address
 ```

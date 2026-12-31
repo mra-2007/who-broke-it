@@ -146,6 +146,7 @@ On Ethereum mainnet this would cost too much for ordinary parcels. The prototype
 - **Honest firms can pay a share** of a loss with no clue. That is the price of not inventing a culprit.
 - **Sealed swaps by weight match.** A swap that keeps the weight and seal leaves no clue.
 - **Jurors can be bribed**, and one person can hold several juror seats by paying several bonds before a dispute starts. Production would need a larger pool, slashing and a verifiable random function.
+- **Leaving the jury can be delayed.** Jurors cannot leave while a draw is due, so somebody who keeps paying for small disputes can hold them up. Anyone can make the draw, which clears it.
 - **Block proposers** have slight influence over the block hash used for the draw.
 - **Track records can be padded** with fake orders. The floor of 1 loss in 200 limits the gain, and it costs gas and locked capital, but a real launch should count only orders from verified firms.
 - **Bonds tie up capital.** Each firm locks 115% of the price until the order closes. Insurers or pooled bonds would be needed at scale.

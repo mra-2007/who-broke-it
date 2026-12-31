@@ -289,6 +289,10 @@ function Risk({ order, scan, me }) {
       <b><Count value={Number((loss * BigInt(Math.round(share * 1e4))) / 10000n)} show={(n) => rupees(BigInt(n))} /></b>
       <p>{scan.opened
         ? 'is your risk for damage from before you. The box was opened, so you only answer for what happens next.'
+        : share === 0
+        ? 'is your risk for damage from before you. The seal or the weight already changed, and that points to somebody else.'
+        : share === 1
+        ? 'is what you would pay if the cup is broken inside. The seal or the weight changed while you had it before.'
         : `of a ${rupees(loss)} loss would be yours if the cup turns out broken inside and nobody can say when. Open the box together before you sign, and it is ₹0.`}</p>
     </div>
   )
