@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useState } from 'react'
+import { explainError } from '../chain/client.js'
+import { SEPOLIA } from '../chain/network.js'
+import { readEvidence } from '../chain/evidence.js'
+import { CONDITIONS, LEG_NAMES, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
+import { STORIES, stepsDone } from '../stories.js'
+import { Route } from './Route.jsx'
+import { Desk } from './Desk.jsx'
+
+export function CaseView({ client, orderId, story: storyId, chip, back }) {
+  const [order, setOrder] = useState(null)
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState(null)
+  const [skipped, setSkipped] = useState(false)
+  const [gas, setGas] = useState(0n)
+
+  const refresh = useCallback(async () => {
+    const next = await client.loadCase(orderId)
+    if (!next) throw new Error('This order does not exist.')
+    setOrder(next)
+  }, [client, orderId])
+
+  useEffect(() => { refresh().catch((e) => setError(explainError(e))) }, [refresh])
+
+  /** Runs one action, then reloads the order from the chain. */
+  const act = async (label, job) => {
+    setBusy(label)
+    setError(null)
+    try {
+      const result = await job()
+      if (result?.gasUsed) setGas((g) => g + result.gasUsed)
+      await refresh()
+      return true
+    } catch (e) {
+      setError(explainError(e))
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!order) return <p className={error ? 'error' : 'busy'} role="status">{error ?? 'Reading the order from the chain…'}</p>
+
+  const story = STORIES.find((s) => s.id === storyId)
+  const done = stepsDone(order.history, skipped)
+  const step = story?.steps[done] ?? null
+  const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
+  return (
+    <>
+      <div className="case-head">
+        <button className="plain" onClick={back}>All cases</button>
+        <h1>{story?.title ?? `Order ${order.id}`}</h1>
+        <p>Order {order.id}, {rupees(order.price)} headphones{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
+      </div>
+      <Route order={order} />
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="columns">
+        <div>
+          {order.status === S.Settled ? (
+            <Outcome order={order} client={client} mine={mine} act={act} busy={busy} />
+          ) : mine ? (
+            <Desk key={`${done}-${order.status}`} order={order} step={step} client={client} chip={client.makeChip(chip)} act={act} busy={busy} onSkip={() => setSkipped(true)} />
+          ) : (
+            <section className="panel"><h2>View only</h2><p>This order belongs to a different test account, so you can inspect it but not act on it.</p></section>
+          )}
+          <Log order={order} live={!client.sandbox} gas={gas} />
+        </div>
+        <aside>
+          <Money order={order} />
+          <Suspects order={order} />
+          <Passport order={order} />
+        </aside>
+      </div>
+    </>
+  )
+}
+
+function Outcome({ order, client, mine, act, busy }) {
+  const settled = order.history.find((e) => e.name === 'OrderSettled')
+  const kept = settled.args.buyerKeptItem
+  const paid = settled.args.paidByParty.map((v, i) => ({ i, v })).filter(({ v }) => v > 0n)
+  const [free, setFree] = useState(0n)
+  useEffect(() => { client.reader.available(order.buyer).then(setFree) }, [client, order])
+  const compensated = paid.reduce((sum, { v }) => sum + v, 0n)
+  const buyerLoss = kept ? 0n : settled.args.paidByParty[PARTY.Buyer]
+  return (
+    <section className="panel outcome">
+      <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : 'Nobody owes anything'}</h2>
+      <ul>
+        {paid.map(({ i, v }) => <li key={i}><strong>{partyName(i)}</strong> pays {rupees(v)} {i === PARTY.Buyer ? 'out of the refund' : 'from the bond'}</li>)}
+        <li><strong>Buyer</strong> {kept ? <>keeps the item{compensated > 0n && <> and receives {rupees(compensated)}</>}</> : <>is refunded {rupees(order.price - buyerLoss)}</>}</li>
+        <li><strong>Seller</strong> {kept ? <>receives the full {rupees(order.price)}</> : compensated > 0n ? <>receives {rupees(compensated)} for the loss</> : <>has the item back</>}</li>
+      </ul>
+      <p>No platform approved this. The contract paid it out of the money already locked.</p>
+      {mine && free > 0n && (
+        <button className="go" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
+          {busy ?? `Withdraw the buyer's balance, ${rupees(free)}`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function Money({ order }) {
+  const max = 10000
+  return (
+    <section className="panel">
+      <h2>{order.status === S.Settled ? 'Final blame' : 'Blame so far'}</h2>
+      <ul className="bars">
+        {PARTIES.map((name, i) => {
+          const bps = order.liabilityBps[i]
+          return (
+            <li key={name}>
+              <span>{name}</span>
+              <span className="bar"><i style={{ width: `${(bps / max) * 100}%` }} /></span>
+              <span className="amount">{rupees((order.price * BigInt(bps)) / 10000n)}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {order.status !== S.Settled && <p>{order.advancePaid ? 'The seller already has 70% of the price.' : 'The buyer\'s payment is locked in the contract.'}</p>}
+    </section>
+  )
+}
+
+/** Shows what happens if damage turns up that nobody could see. */
+function Suspects({ order }) {
+  if (order.status === S.Settled || order.status === S.Listed) return null
+  const hasClue = order.clue < 4
+  return (
+    <section className="panel">
+      <h2>If the inside is broken</h2>
+      {hasClue ? (
+        <p><strong>{partyName(order.clue)}</strong> is the suspect. The seal broke or the weight changed while they had it.</p>
+      ) : (
+        <>
+          <p>The box was not opened while these people had it, so any of them could have done it. Their share follows their track record.</p>
+          <ul className="shares">
+            {order.suspects.filter((i) => i !== PARTY.Buyer).map((i) => (
+              <li key={i}><strong>{(order.unknownShares[i] / 100).toFixed(0)}%</strong> {partyName(i)}, {order.records[i].blame.toFixed(1)} losses in {order.records[i].handled} {order.records[i].handled === 1 ? 'parcel' : 'parcels'}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Passport({ order }) {
+  const { passport } = order
+  const who = (a) => {
+    const i = [order.seller, order.warehouse, order.courier, order.buyer].indexOf(a)
+    return i < 0 ? `${a.slice(0, 8)}…` : partyName(i)
+  }
+  const condition = order.status === S.Settled ? passport.condition : order.condition
+  return (
+    <section className="panel">
+      <h2>Item passport</h2>
+      <dl>
+        <dt>Chip</dt><dd><code>{order.tag.slice(0, 10)}…{order.tag.slice(-4)}</code></dd>
+        <dt>First registered by</dt><dd>{who(passport.origin)}</dd>
+        <dt>Owner</dt><dd>{who(passport.owner)}</dd>
+        <dt>Condition</dt><dd>{CONDITIONS[condition].name}</dd>
+      </dl>
+      <p>{condition === 0 ? 'This unit belongs to one seller and cannot be swapped with another seller\'s stock.' : 'This stays with the item, so it can never be listed as new again.'}</p>
+    </section>
+  )
+}
+
+const describe = {
+  OrderListed: () => 'Seller listed the item and locked a bond',
+  OrderPaid: () => 'Buyer paid into escrow',
+  HandedOver: ({ leg, scan }) => `${LEG_NAMES[leg]}: ${seen(scan)}, ${scan.weightGrams} g, seal ${scan.sealIntact ? 'whole' : 'broken'}${scan.opened ? ', box opened' : ''}`,
+  ClueFound: ({ party, sealBroken }) => `Clue: ${sealBroken ? 'the seal broke' : 'the weight changed'} while the ${partyName(party).toLowerCase()} had it`,
+  LiabilityAssigned: ({ party, bps, byJury }) => `${partyName(party)} is liable for ${Number(bps) / 100}% of the price${byJury ? ', after the jury' : ''}`,
+  AdvancePaid: ({ amount }) => `Seller was paid ${rupees(amount)} at delivery`,
+  DisputeOpened: () => 'Hidden problem reported, clock stopped',
+  JuryDrawn: () => 'Three jurors drawn',
+  DisputeResolved: ({ verdict }) => `Jury: ${verdict.liable === 4n ? 'no new damage' : verdict.liable === 5n ? 'real damage, cause unknown' : `${partyName(verdict.liable)} did it`}`,
+  DisputeExpired: () => 'Jury did not answer, the signed record stands',
+  OrderSettled: () => 'Everyone was paid',
+  OrderCancelled: () => 'Seller cancelled the listing',
+}
+
+function Log({ order, live, gas }) {
+  return (
+    <section className="log">
+      <h2>On the chain</h2>
+      <ol>
+        {order.history.map((e, i) => {
+          const proof = e.name === 'HandedOver' ? readEvidence(e.args.scan.evidence) : e.name === 'DisputeOpened' ? readEvidence(e.args.evidence) : null
+          return (
+            <li key={i} data-kind={e.name}>
+              <span>{describe[e.name]?.(e.args) ?? e.name}</span>
+              {proof?.note && <span className="proof">{proof.photo && <img src={proof.photo} alt="Evidence" />}“{proof.note}” {proof.matches ? '(on this device, matches the chain)' : '(does not match the chain)'}</span>}
+              {live && <a href={`${SEPOLIA.explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer">Transaction</a>}
+            </li>
+          )
+        })}
+      </ol>
+      {gas > 0n && <p>Gas used in this visit: {Number(gas).toLocaleString('en-IN')}</p>}
+    </section>
+  )
+}
+

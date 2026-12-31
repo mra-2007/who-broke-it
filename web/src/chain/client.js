@@ -1,0 +1,296 @@
+// Everything the app does with the contract. It works the same on the sandbox and on Sepolia.
+import { Contract, ContractFactory, Interface, NonceManager, Wallet, id as hashText, keccak256, concat } from 'ethers'
+import escrowArtifact from '../generated/CustodyEscrow.json' with { type: 'json' }
+import funderArtifact from '../generated/CastFunder.json' with { type: 'json' }
+import {
+  HANDOVER_TYPES, JUROR_BOND_WEI, JURY_WINDOW, LEG_TIMEOUT, PARTIES, PARTY, PRICE_WEI, REGISTER_TYPES, RETURN_WINDOW, ROUTE,
+  VERDICT_TYPES,
+} from '../domain.js'
+
+export const escrowInterface = new Interface(escrowArtifact.abi)
+const ROLES = ['seller', 'warehouse', 'courier', 'buyer']
+export const JUROR_NAMES = ['Asha', 'Bilal', 'Chitra', 'Dev', 'Esther']
+const LOG_SPAN = 45_000 // public endpoints cap how many blocks one query may cover
+
+export class Client {
+  /**
+   * @param operatorKey private key of a throwaway account that pays for the demo. Every demo role
+   *        is derived from it, so one backup restores the whole cast. Null means read-only.
+   */
+  constructor({ provider, address, operatorKey, sandbox = null }) {
+    this.provider = provider
+    this.address = address
+    this.sandbox = sandbox
+    this.reader = address ? new Contract(address, escrowArtifact.abi, provider) : null
+    if (operatorKey) {
+      const make = (name) => new Wallet(keccak256(concat([operatorKey, hashText(name)])), provider)
+      this.operator = new Wallet(operatorKey, provider)
+      this.roles = ROLES.map(make)
+      this.jurors = JUROR_NAMES.map((n) => make(`juror:${n}`))
+      this.makeChip = (label) => make(`chip:${label}`)
+      this.signers = new Map(
+        [this.operator, ...this.roles, ...this.jurors].map((w) => [w.address, new NonceManager(w)]),
+      )
+    }
+  }
+
+  get canAct() {
+    return Boolean(this.operator && this.address)
+  }
+
+  domain() {
+    return {
+      name: 'WhoBrokeIt',
+      version: '1',
+      chainId: this.sandbox ? 31337 : 11155111,
+      verifyingContract: this.address,
+    }
+  }
+
+  async send(wallet, method, args = [], overrides = {}) {
+    const signer = this.signers.get(wallet.address)
+    const contract = new Contract(this.address, escrowArtifact.abi, signer)
+    try {
+      const tx = await contract[method](...args, overrides)
+      const receipt = await tx.wait()
+      return { hash: receipt.hash, gasUsed: receipt.gasUsed, receipt }
+    } catch (error) {
+      signer.reset() // the nonce may not have been used
+      throw error
+    }
+  }
+
+  // ---------------------------------------------------------------- setup
+
+  static async deploy(wallet) {
+    const factory = new ContractFactory(escrowArtifact.abi, escrowArtifact.bytecode, wallet)
+    const contract = await factory.deploy(JUROR_BOND_WEI, JURY_WINDOW)
+    const receipt = await contract.deploymentTransaction().wait()
+    return { address: await contract.getAddress(), txHash: receipt.hash, block: receipt.blockNumber }
+  }
+
+  /** What each demo account still needs, so setup can be repeated safely after an interruption. */
+  async castNeeds() {
+    const bond = await this.reader.bondFor(PRICE_WEI)
+    const fee = await this.reader.juryFee(PRICE_WEI)
+    const { maxFeePerGas } = await this.provider.getFeeData()
+    const gas = (units) => (maxFeePerGas ?? 1n) * BigInt(units)
+    // `full` is what a top-up brings the wallet to. Below `least`, one more story may not finish.
+    const role = (i, name, spend, full, least) => ({
+      wallet: this.roles[i], name, bond: i === PARTY.Buyer ? 0n : bond, full: spend + gas(full), least: spend + gas(least),
+    })
+    const plan = [
+      role(0, 'seller', fee, 4_000_000, 2_200_000), // also relays the handovers
+      role(1, 'warehouse', fee, 600_000, 300_000),
+      role(2, 'courier', fee, 600_000, 300_000),
+      role(3, 'buyer', PRICE_WEI + fee, 900_000, 500_000),
+      ...this.jurors.map((wallet, i) => ({
+        wallet, name: JUROR_NAMES[i], bond: JUROR_BOND_WEI, full: gas(300_000), least: gas(250_000), juror: true,
+      })),
+    ]
+    return Promise.all(
+      plan.map(async ({ wallet, name, bond: target, full, least, juror }) => {
+        const [balance, available, seated] = await Promise.all([
+          this.provider.getBalance(wallet.address),
+          this.reader.available(wallet.address),
+          juror ? this.reader.isJuror(wallet.address) : false,
+        ])
+        if (seated) return { wallet, name, juror, seated, deposit: 0n, topUp: 0n }
+        const deposit = available >= target ? 0n : target - available
+        const topUp = balance >= deposit + least ? 0n : deposit + full - balance
+        return { wallet, name, juror, seated, deposit, topUp }
+      }),
+    )
+  }
+
+  async prepareCast(onStep = () => {}) {
+    const needs = await this.castNeeds()
+    const topUps = needs.filter((n) => n.topUp > 0n)
+    if (topUps.length) {
+      onStep('Sending test ETH to the demo accounts')
+      const total = topUps.reduce((sum, n) => sum + n.topUp, 0n)
+      const factory = new ContractFactory(
+        funderArtifact.abi, funderArtifact.bytecode, this.signers.get(this.operator.address),
+      )
+      const funder = await factory.deploy(topUps.map((n) => n.wallet.address), topUps.map((n) => n.topUp), {
+        value: total,
+      })
+      await funder.deploymentTransaction().wait()
+    }
+    onStep('Posting bonds and seating the jury')
+    await Promise.all(
+      needs.map(async (n) => {
+        if (n.deposit > 0n) await this.send(n.wallet, 'deposit', [], { value: n.deposit })
+        if (n.juror && !n.seated) await this.send(n.wallet, 'joinJury')
+      }),
+    )
+  }
+
+  // ---------------------------------------------------------------- order
+
+  /** Lists an item and buys it. Returns the order id and the chip's key. */
+  async openOrder(chipLabel) {
+    const [seller, warehouse, courier, buyer] = this.roles
+    const chip = this.makeChip(chipLabel)
+    const tagSig = await chip.signTypedData(this.domain(), REGISTER_TYPES, { owner: seller.address })
+    const listed = await this.send(seller, 'list', [
+      warehouse.address, courier.address, chip.address, PRICE_WEI, RETURN_WINDOW, LEG_TIMEOUT, tagSig,
+    ])
+    const event = listed.receipt.logs.map((l) => escrowInterface.parseLog(l)).find((e) => e?.name === 'OrderListed')
+    const orderId = event.args.orderId
+    const bought = await this.send(buyer, 'buy', [orderId], { value: PRICE_WEI })
+    return { orderId: Number(orderId), txs: [listed, bought] }
+  }
+
+  /** Collects the three signatures for one handover. */
+  async signHandover({ orderId, leg, scan, chip }) {
+    const [giver, receiver] = ROUTE[leg]
+    const message = { orderId, leg, ...scan }
+    const sign = (w) => w.signTypedData(this.domain(), HANDOVER_TYPES, message)
+    const [g, r, t] = await Promise.all([sign(this.roles[giver]), sign(this.roles[receiver]), sign(chip)])
+    return { giver: g, receiver: r, tag: t }
+  }
+
+  /** @param scan `{ condition, sealIntact, opened, weightGrams, evidence }` */
+  async handover({ orderId, leg, scan, chip }) {
+    const sigs = await this.signHandover({ orderId, leg, scan, chip })
+    // The seller's account relays it. Any account could: the signatures are what count.
+    return this.send(this.roles[PARTY.Seller], 'handover', [orderId, scan, sigs])
+  }
+
+  async dispute({ orderId, by, evidence }) {
+    const { price } = await this.reader.getOrder(orderId)
+    return this.send(this.roles[by], 'openDispute', [orderId, evidence], { value: await this.reader.juryFee(price) })
+  }
+
+  /** Waits for the draw block to pass, then draws. */
+  async drawJury(orderId) {
+    if (this.sandbox) await this.sandbox.mine(2)
+    else {
+      const { drawBlock } = await this.reader.getDispute(orderId)
+      while (BigInt(await this.provider.getBlockNumber()) <= drawBlock) {
+        await new Promise((r) => setTimeout(r, 4000))
+      }
+    }
+    return this.send(this.roles[PARTY.Seller], 'drawJury', [orderId])
+  }
+
+  async resolve({ orderId, round, verdict, jurorAddresses }) {
+    const sigs = await Promise.all(
+      jurorAddresses.map((a) => {
+        const juror = this.jurors.find((j) => j.address === a)
+        if (!juror) throw new Error('This juror is not one of the demo accounts in this browser.')
+        return juror.signTypedData(this.domain(), VERDICT_TYPES, { orderId, round, ...verdict })
+      }),
+    )
+    return this.send(this.roles[PARTY.Seller], 'resolveDispute', [orderId, verdict, jurorAddresses, sigs])
+  }
+
+  settle(orderId, by) {
+    return this.send(this.roles[by], 'settle', [orderId])
+  }
+
+  /** Moves an account's free money out of the contract and into its wallet. */
+  async withdrawAll(party) {
+    const wallet = this.roles[party]
+    return this.send(wallet, 'withdraw', [await this.reader.available(wallet.address)])
+  }
+
+  // -------------------------------------------------------------- reading
+
+  /** One order with its dispute, its item's passport and its full event history. */
+  async loadCase(orderId) {
+    const [order, dispute] = await Promise.all([this.reader.getOrder(orderId), this.reader.getDispute(orderId)])
+    if (Number(order.status) === 0) return null
+    const holders = [order.seller, order.warehouse, order.courier]
+    const [passport, history, block, shares, ...records] = await Promise.all([
+      this.reader.passportOf(order.tag),
+      this.history(orderId, Number(order.listedBlock)),
+      this.provider.getBlock('latest'),
+      this.reader.unknownShares(orderId),
+      ...holders.map((a) => this.reader.records(a)),
+    ])
+    return {
+      id: Number(orderId),
+      seller: order.seller,
+      buyer: order.buyer,
+      warehouse: order.warehouse,
+      courier: order.courier,
+      tag: order.tag,
+      price: order.price,
+      status: Number(order.status),
+      nextLeg: Number(order.nextLeg),
+      condition: Number(order.condition),
+      startCondition: Number(order.startCondition),
+      deadline: Number(order.deadline),
+      advancePaid: order.advancePaid,
+      liabilityBps: order.liabilityBps.map(Number),
+      suspects: PARTIES.map((_, i) => i).filter((i) => Number(order.suspects) & (1 << i)),
+      clue: Number(order.clue),
+      weightGrams: Number(order.weightGrams),
+      unknownShares: shares.map(Number),
+      records: records.map((r) => ({ handled: Number(r.handled), blame: Number(r.blame) / 1e6 })),
+      now: block.timestamp,
+      dispute: {
+        round: Number(dispute.round),
+        claimant: dispute.claimant,
+        claimedBy: Number(dispute.claimedBy),
+        resumeStatus: Number(dispute.resumeStatus),
+        jurors: [...dispute.jurors].filter((a) => BigInt(a) !== 0n),
+      },
+      passport: {
+        origin: passport.origin,
+        owner: passport.owner,
+        condition: Number(passport.condition),
+        timesSold: Number(passport.timesSold),
+      },
+      history,
+    }
+  }
+
+  async history(orderId, fromBlock) {
+    const latest = await this.provider.getBlockNumber()
+    const topic = '0x' + BigInt(orderId).toString(16).padStart(64, '0')
+    const logs = await this.provider.getLogs({
+      address: this.address,
+      topics: [null, topic],
+      fromBlock,
+      toBlock: Math.min(latest, fromBlock + LOG_SPAN),
+    })
+    // The filter also matches other events whose first topic argument has the same value.
+    return logs
+      .map((log) => ({ hash: log.transactionHash, event: escrowInterface.parseLog(log) }))
+      .filter(({ event }) => event?.fragment.inputs[0].name === 'orderId')
+      .map(({ hash, event }) => ({ hash, name: event.name, args: event.args }))
+  }
+
+  async listOrders(limit = 8) {
+    const count = Number(await this.reader.orderCount())
+    const ids = Array.from({ length: Math.min(limit, count) }, (_, i) => count - i)
+    const orders = await Promise.all(ids.map((n) => this.reader.getOrder(n)))
+    return orders.map((o, i) => ({
+      id: ids[i], status: Number(o.status), condition: Number(o.condition), nextLeg: Number(o.nextLeg), tag: o.tag,
+    }))
+  }
+}
+
+/** Turns contract errors into a sentence a person can act on. */
+export function explainError(error) {
+  const data = error?.data ?? error?.info?.error?.data ?? error?.error?.data
+  let name = error?.revert?.name
+  if (!name && typeof data === 'string') name = escrowInterface.parseError(data)?.name
+  const known = {
+    InsufficientBond: 'That account does not have enough bond deposited for this step.',
+    ConditionCannotImprove: 'The condition cannot get better than the last one signed.',
+    BadSignature: 'A signature does not match. The person, or the chip, is not the expected one.',
+    TooEarly: 'It is too early for this step. The clock is still running.',
+    TooLate: 'The time for this step has passed.',
+    AlreadyClaimed: 'This party has already used its one dispute on this order.',
+    BadVerdict: 'The jury cannot give this verdict here.',
+    NotEnoughJurors: 'There are not enough independent jurors in the pool.',
+    WrongStatus: 'The order has moved on, so this step no longer applies.',
+  }
+  if (known[name]) return known[name]
+  if (error?.code === 'INSUFFICIENT_FUNDS') return 'The paying account needs more test ETH.'
+  return error?.shortMessage ?? error?.message ?? 'Something went wrong.'
+}

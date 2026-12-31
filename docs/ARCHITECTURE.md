@@ -1,0 +1,118 @@
+# Architecture
+
+## Parts
+
+```mermaid
+flowchart LR
+  subgraph Device["Phones and browsers"]
+    G[Giver key] --> SIG
+    R[Receiver key] --> SIG
+    T[NFC chip key] --> SIG[Three signatures on one scan]
+    P[Photos and notes] -->|salted hash only| SIG
+  end
+  SIG -->|anyone can relay| E[CustodyEscrow]
+  E --- V[Vault: bonds and balances]
+  E --- J[JuryPool: random draw]
+  E --- K[TrackRecord: blame per parcel]
+  E --- I[ItemRegistry: passports]
+```
+
+The four modules on the right are abstract contracts that `CustodyEscrow` inherits, so there is one deployment and one address.
+
+## Life of an order
+
+```mermaid
+stateDiagram-v2
+  [*] --> Listed: list (seller bond locked)
+  Listed --> Cancelled: cancel
+  Listed --> Outbound: buy (price in escrow)
+  Outbound --> Delivered: third handover (70% to seller)
+  Outbound --> Settled: clock runs out
+  Delivered --> Settled: buyer confirms, or window ends
+  Delivered --> Returning: fourth handover
+  Returning --> Returned: sixth handover
+  Returning --> Settled: clock runs out
+  Returned --> Settled: seller confirms, or window ends
+```
+
+From Outbound, Delivered, Returning or Returned, any party can open a dispute. That freezes the clock. After the verdict the order carries on from the same point.
+
+## Who pays
+
+Each condition has a loss: Perfect 0%, Worn 20%, Damaged 60%, Lost 100% of the price. When an item gets worse, only the added loss is charged. For an item that was already worn when listed, losses are scaled so that losing it still costs its full price.
+
+**Visible damage.** Charged to the giver at the handover where the signed condition got worse. The receiver will not sign for "Perfect" if it is not, because the next drop would then be theirs.
+
+**Hidden damage.** The jury confirms that it is real and may name someone. If it cannot, the contract:
+
+1. takes everyone who held the item since a scan last had `opened = true`;
+2. charges one of them in full if the seal broke, or the weight moved by more than 3%, while they had it;
+3. otherwise splits the loss in proportion to each firm's risk:
+
+```
+risk = (2 + losses carried) / (100 + parcels handled)
+```
+
+The `2` and `100` mean a newcomer starts as an average firm with a 2% loss rate. A bad firm gains little by starting again under a new address, and a good one earns its way below that. Buyers are never scored, and pay only when a clue or the jury points at them.
+
+**Whoever ends up with the item gets the compensation.** If the buyer keeps it, the seller is paid in full and the buyer is compensated. If it goes back, the buyer is refunded and the seller is compensated.
+
+## Bonds always cover the worst case
+
+A bond is the price plus three jury fees. One party can cause at most 100% of the loss, and can owe at most three fees, because each of the other three parties can dispute once. If an item is returned, the seller's bond gives back the 70% advance. A fuzz test checks that every settlement conserves money exactly and leaves nothing locked.
+
+## Disputes
+
+- The claimant pays 5% of the price. A seller, warehouse or courier found at fault repays it.
+- Three jurors are drawn from a bonded pool, never from the parties. The seed is the hash of a block that did not exist when the dispute was opened.
+- Jurors sign off-chain. One transaction carries two or three matching signatures, so jurors pay no gas.
+- Jurors can also complete a handover that the receiver wrongly refuses to sign. Without that, a buyer could ruin a courier by never answering the door.
+- If jurors never answer, the signed record stands and the fee is returned.
+
+## Security
+
+| Risk | Defence |
+|---|---|
+| Reentrancy | One external payment function, `withdraw`, which updates state first and uses OpenZeppelin's guard |
+| A recipient that rejects payment | Payouts are balances that the owner withdraws, so no one can block a settlement |
+| Replayed signatures | EIP-712 with chain id and contract address, plus order id and handover number |
+| Registering someone else's chip | The chip must sign the first registration |
+| Fake improvement of condition | Conditions can only get worse |
+| Binding someone without consent | The warehouse and courier are bonded only when they sign to receive |
+| Admin abuse | There is no admin |
+
+## Privacy
+
+On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos and notes stay on the device. The salt stops anyone guessing a short note from its hash.
+
+Order prices and account activity are public, so a firm's volume can be estimated. Buyers should use a fresh address per order.
+
+## Cost
+
+Measured with Foundry and the app, in gas:
+
+| Step | Gas |
+|---|---|
+| List | about 264,000 |
+| Buy | about 57,000 (including the 21,000 base cost) |
+| One handover | about 98,000 |
+| Draw a jury | about 184,000 |
+| A full return with six handovers, start to finish | about 1.05 million |
+
+At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 1.05 million gas costs about $0.03, before the layer 2's data fee. On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
+
+## Limits
+
+- **The chip is simulated.** Real chips need a phone or scanner integration, and the exact signing format must be checked against the chip.
+- **Honest firms can pay a share** of a loss with no clue. That is the price of not inventing a culprit.
+- **Sealed swaps by weight match.** A swap that keeps the weight and seal leaves no clue.
+- **Jurors can be bribed**, and one person can hold several juror seats by paying several bonds. Production would need a larger pool, slashing and a verifiable random function.
+- **Block proposers** have slight influence over the block hash used for the draw.
+- **Track records can be padded** with fake orders. It costs gas and locked capital, but a real launch should count only orders from verified firms.
+- **Bonds tie up capital.** Each firm locks 115% of the price until the order closes. Insurers or pooled bonds would be needed at scale.
+- **One fixed route**: one warehouse and one courier, the same both ways.
+- **Test money only.** The contract is not audited.
+
+## Next
+
+Real NFC chips, shock sensors inside the box as another clue, stablecoin payments, pooled bonds backed by insurers, and routes with several couriers.

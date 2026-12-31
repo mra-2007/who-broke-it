@@ -1,0 +1,84 @@
+// Guided cases. Each step only pre-fills the form: the person can change anything, and the
+// contract decides what happens.
+import { CONDITION as C, NORMAL_WEIGHT, PARTY as P } from './domain.js'
+
+const hand = (say, scan = {}, note = '') => ({
+  do: 'handover',
+  say,
+  note,
+  scan: { condition: C.Perfect, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, ...scan },
+})
+const verdict = (say, v) => ({ do: 'verdict', say, verdict: { completeHandover: false, ...v } })
+
+const goodDelivery = [
+  hand('The seller hands a sealed box to the warehouse. Both sign what they see.', {}, 'Box sealed, no marks'),
+  hand('The courier collects it. The weight matches and the seal is whole.', {}, 'Picked up from dock 4'),
+  hand('The buyer receives it. The seller is paid 70% now, because their bond covers any refund.', {}, 'Left with buyer'),
+]
+
+export const STORIES = [
+  {
+    id: 'warehouse',
+    title: 'Crushed at the warehouse',
+    blurb: 'A return comes back broken. Everyone would normally blame the buyer.',
+    steps: [
+      ...goodDelivery,
+      hand('The buyer changes their mind and sends it back, still perfect.', {}, 'Unused, returning'),
+      hand('The courier drops it at the return desk. Still perfect.', {}, 'Return desk, no marks'),
+      hand('The seller gets it back with a crushed corner, and will not sign for "Perfect".',
+        { condition: C.Damaged }, 'Corner crushed, forklift mark'),
+      { do: 'settle', by: P.Seller, say: 'It was perfect going into the warehouse and damaged coming out. Close the order.' },
+    ],
+  },
+  {
+    id: 'sealed',
+    title: 'Broken inside a sealed box',
+    blurb: 'The box looked fine at every step. Nobody could have seen the damage.',
+    seedCourierRecord: true,
+    steps: [
+      ...goodDelivery,
+      { do: 'dispute', by: P.Buyer, say: 'The buyer opens the box and finds the headphones snapped in half.', note: 'Snapped headband, unboxing video' },
+      { do: 'draw', say: 'Three jurors are drawn at random. The draw uses a block that did not exist when the claim was made.' },
+      verdict('The jurors agree the damage is real, but no clue shows who did it.', { liable: P.Unknown, condition: C.Damaged }),
+      { do: 'settle', by: P.Buyer, say: 'The loss is split by track record, so the firm that breaks more parcels pays more. The buyer pays nothing.' },
+    ],
+  },
+  {
+    id: 'brick',
+    title: 'A brick in the return',
+    blurb: 'The buyer keeps the headphones and sends back something else.',
+    steps: [
+      ...goodDelivery,
+      hand('The box looks perfect, but the courier\'s scale says it weighs 510 g less.', { weightGrams: 310 }, 'Sealed, feels light'),
+      hand('The warehouse takes it in. The weight clue already points to the buyer.', { weightGrams: 310 }, 'Return desk'),
+      hand('The seller receives the sealed box.', { weightGrams: 310 }, 'Received sealed'),
+      { do: 'dispute', by: P.Seller, say: 'The seller opens it and finds a brick.', note: 'Brick, no headphones' },
+      { do: 'draw', say: 'Three jurors are drawn at random.' },
+      verdict('The jurors see the photos and the weight change at the buyer\'s door.', { liable: P.Buyer, condition: C.Lost }),
+      { do: 'settle', by: P.Seller, say: 'The seller keeps the full price. The courier and the warehouse are cleared.' },
+    ],
+  },
+  {
+    id: 'vanish',
+    title: 'The parcel vanishes',
+    blurb: 'The courier has it, then nobody does. No one files a claim.',
+    sandboxOnly: true,
+    steps: [
+      ...goodDelivery.slice(0, 2),
+      { do: 'skip', days: 3, say: 'Two days pass with no handover. The clock runs out while the courier has the item.' },
+      { do: 'settle', by: P.Buyer, say: 'Anyone can now close the order. The buyer is refunded and the courier pays the seller.' },
+    ],
+  },
+  {
+    id: 'free',
+    title: 'Run your own case',
+    blurb: 'Choose every condition, clue and verdict yourself.',
+    steps: [],
+  },
+]
+
+/** How many story steps are already done, judged only by what is on the chain. */
+export function stepsDone(history, skipped) {
+  const counted = new Set(['HandedOver', 'DisputeOpened', 'JuryDrawn', 'DisputeResolved', 'OrderSettled'])
+  return history.filter((e) => counted.has(e.name)).length + (skipped ? 1 : 0)
+}

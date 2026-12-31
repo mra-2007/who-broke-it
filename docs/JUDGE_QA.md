@@ -1,0 +1,23 @@
+# Questions judges may ask
+
+**Would a normal database do this?** Only if everyone trusted its host. The platform hosts it, runs the warehouse and holds the money, so it is judge and suspect. A shared database also cannot make anyone pay. Here the money is locked before the damage happens.
+
+**What if the scanner lies?** Every scan needs the giver, the receiver and the chip. A receiver who signs a false "Perfect" takes on the damage. Two liars together can only move visible damage between themselves.
+
+**What if the chip is moved to a fake?** The chain cannot detect that. It needs a chip mounted so that removal breaks it. The weight check catches crude swaps.
+
+**Is it fair to charge an honest courier for damage it did not cause?** Only when damage is proven, no clue exists, and it held a sealed box without opening it. Its share falls as its record improves. The alternatives are to charge the buyer, or to pick someone without evidence.
+
+**Can a bad firm start again under a new address?** Yes, but a new address starts with a 2% assumed loss rate, so it gains only down to that level, and loses any good history.
+
+**Can the seller take the 70% and run?** No. The seller's bond is larger than the price and stays locked until the order closes.
+
+**Can the claimant choose the jury?** No. The draw uses the hash of a block that comes after the claim. A block proposer has slight influence, so production should use a verifiable random function.
+
+**Why would jurors be honest?** They earn a fee only by agreeing with another drawn juror. That is not a full guarantee. Two bribed jurors out of three can pass a false verdict, and bigger juries for bigger orders are the next step.
+
+**What stops a buyer from never signing for a delivery?** The courier disputes, and the jury can complete the handover.
+
+**Who pays the gas?** Anyone can relay a handover, so the platform or a relayer can pay. Workers only sign.
+
+**How is this different from "the last person to accept is liable"?** That rule charges a courier for something inside a sealed box that they could not have seen. We record what each person could see, use the seal and weight as clues, and split by track record when there are none.

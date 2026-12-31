@@ -1,0 +1,24 @@
+{
+  "name": "who-broke-it",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Custody escrow that works out who broke a returned item, and makes them pay",
+  "license": "MIT",
+  "scripts": {
+    "test:contracts": "forge test",
+    "build:contracts": "forge build --skip test --build-info --force && node scripts/export-artifacts.mjs",
+    "dev": "npm run dev --workspace web",
+    "build": "npm run build --workspace web",
+    "test:web": "npm run test --workspace web"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "devDependencies": {
+    "@openzeppelin/contracts": "5.6.1",
+    "forge-std": "github:foundry-rs/forge-std#v1.11.0"
+  },
+  "overrides": {
+    "ws": "^8.24.0"
+  }
+}
