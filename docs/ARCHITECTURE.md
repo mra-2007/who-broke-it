@@ -81,7 +81,7 @@ The model is MobileNet v1 (3.3 MB, trained by Google on everyday photos, used un
 
 The report holds the model's hash, the similarity, the finding and the boxes. It is hashed together with the photo, the note and a random salt, and that hash goes on the chain with the claim. It runs on the CPU, not the graphics card, so that devices agree. A second run counts as confirmed if the finding is the same and the similarity is within 0.02.
 
-**What we measured.** On one sample photo, nine simulated re-takes (moved, turned, relit, noisy) had a peak change score of at most 0.12. Eight versions with drawn-on cracks and chips scored 0.27 or more. The limit is set at 0.17. Two different items scored 0.31 and 0.46 similarity, against at least 0.96 for the same item re-taken. This is a small test with drawn damage, not an accuracy figure.
+**What we measured.** On one sample photo, nine simulated re-takes (moved, turned, relit, noisy) had a peak change score of at most 0.13. Eight versions with drawn-on cracks and chips scored 0.26 or more. The limit is set at 0.17. Two different items scored 0.31 and 0.46 similarity, against at least 0.96 for the same item re-taken. This is a small test with drawn damage, not an accuracy figure.
 
 **What it cannot do.** It needs photos from a similar angle, can miss small or faint damage, and cannot tell a good fake from the real item.
 
