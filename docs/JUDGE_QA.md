@@ -14,6 +14,18 @@
 
 **Is it fair to charge an honest courier for damage it did not cause?** Only when damage is proven, no clue exists, and it held a sealed box without opening it. Its share falls as its record improves. The alternatives are to charge the buyer, or to pick someone without evidence.
 
+**What if the buyer breaks it and lies?** If the box was opened together at the door, everyone before the buyer is clear, and the buyer is the only suspect. If it was delivered sealed, the contract cannot tell a lying buyer from an honest one, and the firms may share the loss. So costly items should only be handed over opened. The app shows each firm that risk in rupees before it signs.
+
+**Who can afford a 115% deposit?** Not a delivery worker, and not a small seller on every order. An insurer or a logistics firm should post it. We wrote and tested a courier account where the insurer's money is the bond and the worker signs with a passkey. It is not connected to the app yet. We would start with phones and laptops.
+
+**Do sellers really get paid earlier?** Only partly. The contract releases 50% or 90% at delivery, but the seller's own bond stays locked until the order closes. It helps when an insurer posts the bond, or when the buyer closes the order at the door. A next step is a smaller bond for a seller who waits for the full payment.
+
+**What if a firm hides the evidence?** Each photo and note leaves a fingerprint on the chain. If somebody will not show the original, the jurors see that it is missing.
+
+**Do track records treat a cup and a laptop the same?** Today, yes. They count parcels, not value. Weighing them by value is a next step.
+
+**What about fakes and mixed stock?** Somebody has to open the box and see it. Then the chain records who signed for it and moves the money. Two short practice cases show it.
+
 **Can a bad firm start again under a new address?** Yes, but a new address starts with a 2% assumed loss rate, so it gains only down to that level, and loses any good history.
 
 **Can the seller take the early payment and run?** No. The seller's bond is larger than the price and stays locked until the order closes.

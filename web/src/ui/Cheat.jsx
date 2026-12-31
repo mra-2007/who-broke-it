@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TRICKS, setTheScene, tryTrick } from '../cheat.js'
 import { explainError } from '../chain/client.js'
+import { Stage } from './Stage.jsx'
 
 const ROWS = {
   condition: ['Condition', 'Perfect'],
@@ -54,10 +55,9 @@ export function Cheat({ start }) {
 
   return (
     <div className="page cheat">
-      <header>
-        <h1>Try to cheat</h1>
+      <Stage title="Try to cheat" at={1} bad={[1]} mode="broken">
         <p className="say">You run the company now. A parcel was crushed in your warehouse and you would like someone else to pay.</p>
-      </header>
+      </Stage>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="versus">
         <section className="company">
@@ -88,7 +88,7 @@ export function Cheat({ start }) {
             <li key={t.id} data-done={Boolean(r)}>
               <div><h3>{t.title}</h3><p>{t.as}</p></div>
               {r ? <p className="verdict"><b>{r.refused ? 'Refused.' : 'It worked.'}</b> {r.refused}</p>
-                : <button className="go" disabled={!scene || Boolean(running)} onClick={() => go(t)}>{running === t.id ? 'Trying' : 'Try it'}</button>}
+                : <button data-guide="trick" className="go" disabled={!scene || Boolean(running)} onClick={() => go(t)}>{running === t.id ? 'Trying' : 'Try it'}</button>}
             </li>
           )
         })}

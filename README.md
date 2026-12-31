@@ -1,6 +1,6 @@
 # Who broke it?
 
-**An escrow that follows a parcel through every pair of hands, works out who damaged it, and makes them pay.**
+**An escrow that follows a parcel through every pair of hands, works out who should pay, and pays from money that was already locked.**
 
 Track 3, Returns and Disputes.
 
@@ -10,7 +10,7 @@ Track 3, Returns and Disputes.
 | Contract (Sepolia) | _the final version is about to be deployed_ |
 | Demo video | _added before submission_ |
 
-Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. The **Try to cheat** page sends six attacks to the real contract, which refuses them all.
+Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all.
 
 The live app opens in **Practice** mode, which runs the real contract on a private chain inside the page. You can try every case with no wallet and no test ETH.
 
@@ -18,9 +18,9 @@ The live app opens in **Practice** mode, which runs the real contract on a priva
 
 In a case reported from Hyderabad in November 2026, a buyer paid ₹68,990 for a new laptop. The delivery agent refused an open-box check. A used laptop was inside. It was picked up as a return, and then the refund was refused after an "internal investigation". A consumer commission had to order it. ([Siasat](https://www.siasat.com/amazon-seller-fined-rs-68k-for-selling-used-laptop-as-new-to-hyderabad-buyer-3587029/))
 
-Sellers have the same problem from the other side: an item comes back broken, the platform takes the money from them, and no one shows what went wrong.
+Sellers have the same problem from the other side. When a return comes back broken, a seller on Amazon can file a [SAFE-T claim](https://sellercentral.amazon.com/seller-forums/discussions/t/45d6f0b0-08c9-4cba-8739-940d50dc95b8), and Amazon decides it.
 
-In both cases, the company that decides also runs the warehouse, picks the courier and holds the money.
+In both cases a company with a stake in the answer decides. Neither side gets a shared, signed record of who had the item when it changed.
 
 ## How it works
 
@@ -36,7 +36,7 @@ In both cases, the company that decides also runs the warehouse, picks the couri
 | The parcel stops moving | Whoever has it when the clock runs out |
 | Nobody can agree | Three randomly drawn, bonded jurors |
 
-4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends.
+4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends. The seller's own bond is 115% of the price, so this helps most when an insurer posts the bond, or when the buyer closes the order at the door.
 
 If the buyer is already sure at the door, one more signature closes the order: the seller gets 100% and every deposit is free. The app offers this as an extra choice, never the default, and says that it gives up the return window.
 
@@ -76,6 +76,10 @@ Each item carries an NFC chip that holds its own private key, such as the [Arx H
 
 **In this prototype the chip is simulated** by a key in the browser.
 
+### Couriers who should not hold money
+
+A delivery worker should not need a wallet or 115% of the price. [`InsuredCourier.sol`](contracts/src/InsuredCourier.sol) is a courier account with two keys: an insurer posts the bond, and the worker signs scans with a passkey, which is a fingerprint, face or PIN on their own phone. The escrow accepts it as it is, through ERC-1271. It is written and tested with four Foundry tests, but it is **not connected to the app yet**. We would start with phones and laptops, where one loss costs more than the cover.
+
 | If this lies | What happens |
 |---|---|
 | One party signs a false condition | The other must sign the same scan, and a receiver who accepts false "Perfect" takes on the damage |
@@ -83,12 +87,16 @@ Each item carries an NFC chip that holds its own private key, such as the [Arx H
 | The chip is moved to another item | The chain cannot see this. It needs a tamper-evident mount, and the weight check catches crude swaps |
 | Two of three drawn jurors are bribed | They can give a false verdict. Random draws and bonds raise the cost but do not remove the risk |
 
-## The other three tracks, lightly
+## How the same rules help the other three tracks
 
-- **Counterfeits:** the item passport shows which seller first registered the chip, and every owner since. It proves origin, not that the first seller was honest.
+Two short practice cases show this with the same contract: **A fake at the warehouse** and **Another seller's unit**.
+
+- **Counterfeits:** the item passport shows which seller first registered the chip, and every owner since. It proves origin, not that the first seller was honest. If the warehouse opens the box at intake and finds a fake, both sign that, the seller is paid nothing and the buyer is refunded.
 - **Every item has a page.** On the testnet, a QR label opens the item's history on any phone. The label is only a link and can be copied. The chip is what proves the item.
-- **Commingling:** a fake or a mixed-up unit is a dispute like any other, with the same suspects and the same bonds. Each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable.
-- **Payouts:** 90% at an opened delivery or 50% at a sealed one, safely, because the seller's bond covers a full refund.
+- **Commingling:** a fake or a mixed-up unit is a dispute like any other, with the same suspects and the same bonds. Each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable. If the courier opens the box at pickup and finds the wrong unit, the warehouse pays the seller in full.
+- **Payouts:** 90% at an opened delivery or 50% at a sealed one, safely, because the seller's bond covers a full refund. The delivery step shows the exact amount.
+
+A person finds the fake or the wrong unit, not the chain. The chain records who signed for it and moves the money. If nobody opens the box, it is found later, jurors confirm it, and the shared split may apply. If the giver will not sign what the receiver sees, the receiver should not take the item.
 
 A returned item keeps its worst signed condition, so it can never be listed as new again.
 
@@ -98,7 +106,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
 npm install
-npm run test:contracts   # 62 Foundry tests, five of them fuzz tests
+npm run test:contracts   # NN Foundry tests, five of them fuzz tests
 npm run test:web         # the app's client on the in-page chain, and the AI photo check
 npm run dev              # open the printed address
 ```
@@ -117,6 +125,7 @@ contracts/src/JuryPool.sol        juror bonds and the random draw
 contracts/src/TrackRecord.sol     blame per parcel, used to split unexplained losses
 contracts/src/ItemRegistry.sol    item passports
 contracts/src/Vault.sol           balances and withdrawals
+contracts/src/InsuredCourier.sol  optional courier account: insurer's bond, worker's passkey
 contracts/test/                   Foundry tests
 web/src/chain/                    client, network, in-page chain, private evidence
 web/src/ai/                       photo check: model, alignment, comparison

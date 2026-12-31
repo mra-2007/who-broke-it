@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { photoWarning } from '../ai/photoCheck.js'
 import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
-import { CONDITIONS, PARTIES, ROUTE, partyName, seen } from '../domain.js'
+import { CONDITIONS, PARTIES, ROUTE, partyName, rupees, seen } from '../domain.js'
 import { FINDINGS, PhotoCheck } from './PhotoCheck.jsx'
 
 const SAMPLES = [['cup.jpg', 'good cup'], ['cup-cracked.jpg', 'cracked saucer'], ['brick.jpg', 'brick']]
@@ -60,6 +60,12 @@ export function ScanSummary({ scan }) {
   )
 }
 
+/** What the seller gets the moment this delivery is signed. */
+export function Payday({ order, opened }) {
+  const amount = rupees((order.price * (opened ? 90n : 50n)) / 100n)
+  return <p className="payday" data-opened={opened}><b>{amount}</b> {opened ? 'goes to the seller the moment you both sign, because you both looked inside. That is 90%.' : `goes to the seller the moment you both sign. Open the box together and it is ${rupees((order.price * 90n) / 100n)}.`}</p>
+}
+
 /** Everything one side records about the parcel. */
 export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
   const set = (patch) => onChange({ ...scan, ...patch })
@@ -74,7 +80,7 @@ export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
       </div>
       <Evidence evidence={evidence} />
       {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
-        <p className="payday" data-opened={scan.opened}><b>{scan.opened ? '90%' : '50%'}</b> {scan.opened ? 'goes to the seller now, because you both looked inside.' : 'goes to the seller now. Open the box together and it is 90%.'}</p>
+        <Payday order={order} opened={scan.opened} />
       )}
       {scan.condition === order.condition && ['changed', 'different'].includes(evidence.report?.finding) && (
         <p className="warn" role="alert">The AI sees {evidence.report.finding === 'changed' ? 'marks that were' : 'an item that was'} not in the earlier photo, but this scan says nothing changed. Look again before you sign.</p>

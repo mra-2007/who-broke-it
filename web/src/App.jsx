@@ -7,6 +7,7 @@ import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
 import { Item } from './ui/Item.jsx'
 import { Cheat } from './ui/Cheat.jsx'
+import { Guide } from './ui/Guide.jsx'
 import { Home } from './ui/Home.jsx'
 import { RolePage } from './ui/RolePage.jsx'
 import { Setup } from './ui/Setup.jsx'
@@ -96,6 +97,8 @@ export function App() {
   const [busy, setBusy] = useState('Starting the practice chain')
   const [error, setError] = useState(null)
   const [orders, setOrders] = useState([])
+  // The opening plays on the first visit, and again when somebody asks. The number restarts it.
+  const [opening, setOpening] = useState(() => (readLink().view.page === 'home' && !store.get('opened') ? 1 : 0))
   const generation = useRef(0)
   const book = useMemo(() => (client ? openBook(client) : null), [client])
 
@@ -127,6 +130,7 @@ export function App() {
 
   /** Opens a page and gives it its own step in the browser's history. */
   const go = (next, nextMode = mode) => {
+    setOpening(0)
     history.pushState(null, '', linkTo(nextMode, next))
     setError(null)
     setMode(nextMode)
@@ -173,12 +177,14 @@ export function App() {
           {ROLES.map((r) => <button key={r.id} aria-current={tab(onRole && view.role === r.id)} onClick={() => enter(r.id)}>{r.name}</button>)}
           <button aria-current={tab(view.page === 'cheat')} onClick={() => go({ page: 'cheat' })}>Try to cheat</button>
         </nav>
-        <div className="net" role="group" aria-label="Network">
-          <button aria-pressed={mode === PRACTICE} onClick={() => mode === LIVE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, PRACTICE)}>Practice</button>
-          <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, LIVE)}>Sepolia testnet</button>
+        <div className="tools">
+          <div className="net" role="group" aria-label="Network">
+            <button aria-pressed={mode === PRACTICE} onClick={() => mode === LIVE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, PRACTICE)}>Practice</button>
+            <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, LIVE)}>Sepolia testnet</button>
+          </div>
+          <Guide page={onRole ? view.role : view.page} seen={store.get('guided')} onSeen={() => store.set('guided', true)} />
         </div>
       </header>
-      <span key={`${mode}${view.page}${view.role ?? ''}`} className="wipe" aria-hidden="true" />
       <main>
         {(error || busy) && (
           <div className="toast">
@@ -187,7 +193,7 @@ export function App() {
           </div>
         )}
         {view.page === 'home' && (
-          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} setup={setup} />
+          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} setup={setup} opening={opening} onOpened={() => store.set('opened', true)} />
         )}
         {view.page === 'cheat' && <Cheat start={startSandbox} />}
         {view.page === 'setup' && mode === LIVE && client && (
@@ -195,7 +201,7 @@ export function App() {
         )}
         {onRole && needsSetup && (
           <div className="page"><h1>Sign in with a key</h1><p className="say">There is no email or password here. On the testnet you act with a throwaway test account that lives in this browser.</p>
-            <div className="row"><button className="go" onClick={setup}>Set up a test account</button><button onClick={() => go(view, PRACTICE)}>Practice without one</button></div></div>
+            <div className="row"><button data-guide="signin" className="go" onClick={setup}>Set up a test account</button><button onClick={() => go(view, PRACTICE)}>Practice without one</button></div></div>
         )}
         {onRole && client?.canAct && <RolePage key={`${mode}${view.role}${view.orderId}${client.address}`} client={client} book={book} role={view.role} orderId={view.orderId} enter={enter} open={open} />}
         {(view.page === 'item' || view.page === 'case') && client && !client.address && <div className="page"><p className="notice">The testnet contract is not set up here yet.</p></div>}
@@ -209,6 +215,7 @@ export function App() {
           ? 'Practice mode runs the real contract on a private chain inside this page. Nothing is sent anywhere.'
           : <>Live on Sepolia{client?.address && <>, contract <a href={`${SEPOLIA.explorer}/address/${client.address}`} target="_blank" rel="noreferrer">{client.address.slice(0, 10)}…</a></>}. Test ETH has no value. <button className="plain" onClick={setup}>Set up</button></>}
         {' '}Rupee amounts are labels for the demo.
+        {view.page === 'home' && <> <button className="plain" onClick={() => { scrollTo(0, 0); setOpening(opening + 1) }}>Play the opening again</button></>}
       </footer>
     </>
   )

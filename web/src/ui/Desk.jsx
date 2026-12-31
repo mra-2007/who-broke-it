@@ -73,7 +73,7 @@ function Handover({ order, step, client, chip, act, busy }) {
       <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend="What do both of them see?" />
       <Signatures leg={leg} signed={busy ? [1, 1, 1] : []} />
       <div className="row">
-        <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={run(chip)}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign and hand over')}</button>
+        <button data-guide="handover" className="go" disabled={Boolean(busy) || evidence.pending} onClick={run(chip)}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign and hand over')}</button>
         <button className="plain" disabled={Boolean(busy)} onClick={run(client.makeChip('a copied sticker'))}>Try it with a copied tag</button>
       </div>
       <p>All three signatures are needed. The chip is simulated in this demo.</p>
@@ -105,7 +105,7 @@ export function Report({ order, step, client, act, busy, as }) {
       </label>
       <Evidence evidence={evidence} />
       <p>The report costs {rupees(order.price / 20n)} for the jury. A seller, warehouse or courier found at fault pays it back.</p>
-      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: evidence.save(PROBLEMS[problem]) }))}>
+      <button data-guide="report" className="go" disabled={Boolean(busy) || evidence.pending} onClick={() => act('Sending the report', () => client.dispute({ orderId: order.id, by, evidence: evidence.save(PROBLEMS[problem]) }))}>
         {busy ?? (evidence.pending ? 'Checking the photo' : 'Report it to a jury')}
       </button>
     </>
@@ -121,7 +121,7 @@ export function Settle({ order, step, client, act, busy, expired }) {
     <>
       <h2>Close the order and pay everyone</h2>
       <p>{expired && order.status !== S.Outbound && order.status !== S.Returning ? 'The clock has run out, so anyone can close this order.' : text}</p>
-      <button className="go" disabled={Boolean(busy)} onClick={() => act('Paying everyone', () => (expired ? client.settle(order.id, step?.by ?? owner) : client.close(order, owner)))}>{busy ?? 'Close and pay'}</button>
+      <button data-guide="close" className="go" disabled={Boolean(busy)} onClick={() => act('Paying everyone', () => (expired ? client.settle(order.id, step?.by ?? owner) : client.close(order, owner)))}>{busy ?? 'Close and pay'}</button>
     </>
   )
 }
@@ -132,7 +132,7 @@ function Skip({ order, client, act, busy, onSkip }) {
     <>
       <h2>Let the clock run out</h2>
       <p>The {partyName(holderAt(order.nextLeg)).toLowerCase()} has the item. This jumps ahead {days} days, which only the practice chain can do.</p>
-      <button className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Skipping ahead', () => client.sandbox.skipTime(days * 86400))) onSkip() }}>{busy ?? `Skip ${days} days`}</button>
+      <button data-guide="skip" className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Skipping ahead', () => client.sandbox.skipTime(days * 86400))) onSkip() }}>{busy ?? `Skip ${days} days`}</button>
     </>
   )
 }
@@ -156,7 +156,7 @@ export function Jury({ order, step, client, act, busy }) {
         <h2>Draw a jury</h2>
         <p>Anyone can sit in the pool by posting a bond. People involved in this order cannot be drawn.</p>
         <Seats pool={JUROR_NAMES} drawn={[]} spinning={Boolean(busy)} />
-        <button className="go" disabled={Boolean(busy)} onClick={() => act('Waiting for the next block, then drawing', () => client.drawJury(order.id))}>{busy ?? 'Draw three jurors'}</button>
+        <button data-guide="draw" className="go" disabled={Boolean(busy)} onClick={() => act('Waiting for the next block, then drawing', () => client.drawJury(order.id))}>{busy ?? 'Draw three jurors'}</button>
       </section>
     )
   }
@@ -190,7 +190,7 @@ export function Jury({ order, step, client, act, busy }) {
         ))}
       </fieldset>
       <label className="field">Reason, kept off the chain<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-      <button className="go" disabled={Boolean(busy) || !valid} onClick={send}>{busy ?? 'Sign the verdict'}</button>
+      <button data-guide="verdict" className="go" disabled={Boolean(busy) || !valid} onClick={send}>{busy ?? 'Sign the verdict'}</button>
     </section>
   )
 }

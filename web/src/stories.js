@@ -78,6 +78,29 @@ export const STORIES = [
     ],
   },
   {
+    id: 'fake',
+    title: 'A fake at the warehouse',
+    blurb: 'Counterfeits. The warehouse opens the box before it takes the item in.',
+    sandboxOnly: true,
+    steps: [
+      hand('The warehouse opens the box with the seller and finds a fake. Both sign that this is not the item that was sold.', { condition: C.Lost, opened: true }, 'Logo and weight are wrong'),
+      { do: 'skip', days: 3, say: 'The order goes no further, and the clock runs out.' },
+      { do: 'settle', by: P.Buyer, say: 'Close the order. The buyer is refunded, the seller gets nothing, and the warehouse is clear because it looked.' },
+    ],
+  },
+  {
+    id: 'mixed',
+    title: "Another seller's unit",
+    blurb: 'Mixed stock. The warehouse picks the wrong unit off the shelf.',
+    sandboxOnly: true,
+    steps: [
+      hand('The warehouse opens the box at intake. It is the right item, and it is perfect.', { opened: true }, 'Checked at intake, all fine', 'cup.jpg'),
+      hand("The courier opens it at pickup and finds another seller's unit. Both sign what they see.", { condition: C.Lost, opened: true }, 'Wrong unit in the box'),
+      { do: 'skip', days: 3, say: 'The order goes no further, and the clock runs out.' },
+      { do: 'settle', by: P.Seller, say: "Close the order. The warehouse had the item when it changed, so it pays the seller in full. The buyer is refunded." },
+    ],
+  },
+  {
     id: 'free',
     title: 'Run your own case',
     blurb: 'Choose every condition, clue and verdict yourself.',

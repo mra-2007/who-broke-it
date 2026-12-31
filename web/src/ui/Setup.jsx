@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Wallet, formatEther, isAddress, isHexString, parseEther, toQuantity } from 'ethers'
 import { CODE, Client, explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
+import { Count } from './parts.jsx'
+import { Label } from './Stage.jsx'
 
 const FAUCETS = [
   ['Google Cloud', 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia'],
@@ -92,11 +94,19 @@ export function Setup({ client, store, reconnect, done }) {
 
   return (
     <section className="page setup">
-      <h1>Set up the testnet</h1>
-      <p>This makes a throwaway account in this browser. Use it for free test ETH only, never for real money.</p>
+      <header className="setup-head">
+        <h1>Set up the testnet</h1>
+        <p className="say">This makes a throwaway account in this browser. Use it for free test ETH only, never for real money.</p>
+      </header>
       {message && <p className="notice" role="status">{message}</p>}
+      <div className="setup-body">
+      <aside>
+        <Label kind="Test account" name={wallet ? 'Ready' : 'No key yet'} code={wallet?.address}>
+          <div className="ship-foot"><span>Sepolia</span><b>{balance === null ? '0.0000' : <Count value={Number(balance / 10n ** 14n)} show={(n) => (n / 1e4).toFixed(4)} />} ETH</b></div>
+        </Label>
+      </aside>
       <ol>
-        <li>
+        <li data-done={Boolean(wallet)}>
           <h2>Make a test account</h2>
           {wallet ? (
             <>
@@ -108,19 +118,19 @@ export function Setup({ client, store, reconnect, done }) {
             </>
           ) : (
             <div className="row">
-              <button className="go" onClick={() => saveKey(Wallet.createRandom().privateKey)}>Make a test account</button>
+              <button data-guide="account" className="go" onClick={() => saveKey(Wallet.createRandom().privateKey)}>Make a test account</button>
               <button className="plain" onClick={restore}>Restore from a backup</button>
             </div>
           )}
         </li>
-        <li data-off={!wallet}>
+        <li data-off={!wallet} data-done={Boolean(balance)}>
           <h2>Get free test ETH</h2>
           <p>Paste the address into a faucet. About 0.01 ETH covers the first order at today's gas price. {formatEther(NEEDED)} ETH leaves room for many more.</p>
           <p>{FAUCETS.map(([name, url]) => <a key={url} href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>
           {wallet && window.ethereum && <button onClick={fromMetaMask} disabled={Boolean(busy)}>Send it from my browser wallet</button>}
           {wallet && <p>Balance: <strong>{balance === null ? 'checking' : `${Number(formatEther(balance)).toFixed(4)} ETH`}</strong></p>}
         </li>
-        <li data-off={!balance}>
+        <li data-off={!balance} data-done={Boolean(address)}>
           <h2>Contract</h2>
           {address ? (
             <>
@@ -135,15 +145,16 @@ export function Setup({ client, store, reconnect, done }) {
             <>
             {old && <p><b>There is a newer version of the contract.</b> It fixes how the jury is drawn. Deploy it once more. Your test account and its ETH stay the same.</p>}
             <div className="row">
-              <button className="go" onClick={deploy} disabled={!balance || Boolean(busy)}>Deploy the contract</button>
+              <button data-guide={balance ? 'deploy' : 'fund'} className="go" onClick={deploy} disabled={!balance || Boolean(busy)}>Deploy the contract</button>
               <button className="plain" onClick={useExisting}>I already have one</button>
             </div>
             </>
           )}
         </li>
       </ol>
+      </div>
       {busy && <p className="busy" role="status">{busy}…</p>}
-      {wallet && address && <button className="go" onClick={() => { reconnect(); done() }}>Open the app</button>}
+      {wallet && address && <button data-guide="opened" className="go" onClick={() => { reconnect(); done() }}>Open the app</button>}
     </section>
   )
 }

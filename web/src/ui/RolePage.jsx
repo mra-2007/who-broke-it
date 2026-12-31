@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { explainError } from '../chain/client.js'
-import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, partyName, rupees } from '../domain.js'
+import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, holderAt, partyName, rupees } from '../domain.js'
 import { JURY, acceptAll, acceptAndKeep, acceptOffer, makeOffer, nextTask } from '../offers.js'
 import { shareAfter } from '../risk.js'
 import { ROLES } from '../roles.js'
+import { Label, Mini, Stage } from './Stage.jsx'
 import { Jury, Report, Settle } from './Desk.jsx'
-import { Count, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
+import { Count, Payday, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
 
 const roleOf = (who) => (who === JURY ? ROLES.at(-1) : ROLES[who])
 
@@ -84,59 +85,57 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
     return client.buy(id)
   }, id)
 
-  return (
-    <div className="page role-page">
-      <header className="role-head">
-        <div>
-          <h1>{role.name}</h1>
-          <p className="key">{wallet ? <>Signed in with key <code>{wallet.address.slice(0, 8)}…{wallet.address.slice(-4)}</code></> : <>Five jurors wait in the pool. Each one has a key and a deposit.</>}</p>
-        </div>
-        {state.account && (
+  const scene = current?.order ?? after?.order ?? null
+  const hurt = Boolean(scene) && (scene.condition > 1 || scene.status === S.Disputed)
+  const money = state.account && (
           <dl className="money">
             <div><dt>Free</dt><dd><Count value={Number(state.account.available)} show={(n) => rupees(BigInt(n))} /></dd></div>
             <div><dt>Locked as deposit</dt><dd><Count value={Number(state.account.locked)} show={(n) => rupees(BigInt(n))} /></dd></div>
             {me !== PARTY.Buyer && <div><dt>Track record</dt><dd>{state.account.blame.toFixed(1)} <small>lost of {state.account.handled}</small></dd></div>}
           </dl>
-        )}
-      </header>
+        )
+  const listing = me === PARTY.Seller && (
+        <section className="listing">
+          <div className="product"><img src="./samples/cup.jpg" alt="Red cup and saucer" /><b className="price-tag">{rupees(PRICE_WEI)}</b></div>
+          <div>
+            <h2>Cup and saucer</h2>
+            <p>Listing it locks {rupees((PRICE_WEI * 115n) / 100n)} of your money until the order closes, so a buyer can always be refunded.</p>
+            <button data-guide="list" className="go" disabled={Boolean(busy)} onClick={list}>{busy ?? 'List this item'}</button>
+          </div>
+        </section>
+  )
+  return (
+    <div className="page role-page">
+      <Stage title={role.name} at={scene ? holderAt(scene.nextLeg) : role.party ?? PARTY.Warehouse} bad={hurt ? [holderAt(scene.nextLeg)] : []} mode={hurt ? 'broken' : 'whole'} foot={money}>
+        <p className="say">{role.pitch}</p>
+      </Stage>
 
       {error && <p className="error" role="alert">{error}</p>}
       {note && <div className="baton" role="status"><p><b>Done.</b> {note}</p></div>}
       {after?.task && after.task.who !== me && (
         <div className="baton" role="status">
           <p><b>Done.</b> Order {last} now waits for the {roleOf(after.task.who).name.toLowerCase()}.</p>
-          <button className="go" onClick={() => enter(roleOf(after.task.who).id, last)}>Go to the {roleOf(after.task.who).name.toLowerCase()} page</button>
+          <button data-guide="next" className="go" onClick={() => enter(roleOf(after.task.who).id, last)}>Go to the {roleOf(after.task.who).name.toLowerCase()} page</button>
         </div>
       )}
       {after?.task?.who === me && <div className="baton" role="status"><p><b>Recorded on the chain.</b> Order {last} is with you now.</p></div>}
       {after && !after.task && (
-        <div className="baton" role="status"><p><b>Order {last} is closed.</b> Everyone has been paid.</p><button className="go" onClick={() => open(last)}>See who paid</button></div>
+        <div className="baton" role="status"><p><b>Order {last} is closed.</b> Everyone has been paid.</p><button data-guide="paid" className="go" onClick={() => open(last)}>See who paid</button></div>
       )}
 
-      {me === PARTY.Seller && (
-        <section className="listing">
-          <img src="./samples/cup.jpg" alt="Red cup and saucer" />
-          <div>
-            <h2>Cup and saucer</h2>
-            <p>{rupees(PRICE_WEI)}. Listing it locks {rupees((PRICE_WEI * 115n) / 100n)} of your money until the order closes, so a buyer can always be refunded.</p>
-            <button className="go" disabled={Boolean(busy)} onClick={list}>{busy ?? 'List this item'}</button>
-          </div>
-        </section>
-      )}
-      {me === PARTY.Buyer && (forSale.length > 0 || !waiting.length) && (
+      {!current && listing}
+      {me === PARTY.Buyer && forSale.length > 0 && (
         <section>
           <h2>Shop</h2>
-          {forSale.length ? (
-            <ul className="shop">
-              {forSale.map(({ order }) => (
-                <li key={order.id}>
-                  <img src="./samples/cup.jpg" alt="Red cup and saucer" />
-                  <div><h3>Cup and saucer</h3><p>{CONDITIONS[order.condition].name === 'Perfect' ? 'New' : CONDITIONS[order.condition].name}, sold by {order.parties[0].slice(0, 8)}…</p>
-                    <button className="go" disabled={Boolean(busy)} onClick={() => buy(order.id)}>{busy ?? `Pay ${rupees(order.price)} into escrow`}</button></div>
-                </li>
-              ))}
-            </ul>
-          ) : <Empty text="The shop is empty." action="List an item as the seller" go={() => enter('seller')} />}
+          <ul className="shop">
+            {forSale.map(({ order }) => (
+              <li key={order.id}>
+                <div className="product"><img src="./samples/cup.jpg" alt="Red cup and saucer" /><b className="price-tag">{rupees(order.price)}</b></div>
+                <div><h3>Cup and saucer</h3><p>{CONDITIONS[order.condition].name === 'Perfect' ? 'New' : CONDITIONS[order.condition].name}, sold by {order.parties[0].slice(0, 8)}…</p>
+                  <button data-guide="buy" className="go" disabled={Boolean(busy)} onClick={() => buy(order.id)}>{busy ?? `Pay ${rupees(order.price)} into escrow`}</button></div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -150,41 +149,48 @@ export function RolePage({ role: roleId, orderId, client, book, enter, open }) {
 
       <div className="work">
         <section className="queue">
-          <h2>Waiting for you</h2>
-          {waiting.length ? (
-            <ul>
-              {waiting.map(({ order, task }) => (
-                <li key={order.id}><button aria-pressed={order === current.order} onClick={() => setPicked(order.id)}><b>Order {order.id}</b><span>{task.text}</span></button></li>
-              ))}
-            </ul>
-          ) : me === JURY ? <p>No disputes. Jurors are only needed when the signatures do not settle it.</p>
-            : me === PARTY.Buyer && forSale.length ? <p>Nothing yet. Buy something first.</p>
-              : me === PARTY.Seller || state.orders.length ? <p>Nothing right now.</p>
-                : <Empty text="No parcels yet." action="List an item as the seller" go={() => enter('seller')} />}
-          {others.length > 0 && (
+          {waiting.length > 0 && (
             <>
-              <h3>Other orders</h3>
-              <ul className="others">
-                {others.map(({ order, task }) => (
-                  <li key={order.id}><button className="plain" onClick={() => open(order.id)}>Order {order.id}</button> {task ? `waits for the ${roleOf(task.who).name.toLowerCase()}` : STATUS[order.status].toLowerCase()}
-                    {me === PARTY.Seller && order.status === S.Listed && <> <button className="plain" disabled={Boolean(busy)} onClick={() => act('Taking it off sale', () => client.cancel(order.id), null)}>Take off sale</button></>}
-                  </li>
+              <h2>Waiting for you</h2>
+              <ul>
+                {waiting.map(({ order, task }) => (
+                  <li key={order.id}><button aria-pressed={order === current.order} onClick={() => setPicked(order.id)}><b>Order {order.id}</b><span>{task.text}</span></button></li>
                 ))}
               </ul>
             </>
           )}
+          {wallet ? <Label kind="Signed in with this key" name={role.name} code={wallet.address} /> : <Label kind="Five jurors in the pool" name="Three are drawn" code={client.jurors[0].address} />}
         </section>
         {current && (
           <Work key={`${current.order.id}-${current.task.kind}-${current.order.nextLeg}-${current.order.status}`}
             client={client} book={book} me={me} role={role} id={current.order.id} task={current.task} act={act} busy={busy} open={open} />
         )}
+        {others.length > 0 && (
+          <section className="tickets" data-below={Boolean(current)}>
+            <h2>{current ? 'Other orders' : 'Your orders'}</h2>
+            <ul>
+              {others.map(({ order, task }) => (
+                <li key={order.id} data-closed={!task}>
+                  <button className="plain number" onClick={() => open(order.id)}>Order {order.id}</button>
+                  <Mini at={holderAt(order.nextLeg)} bad={order.condition > 0} back={order.nextLeg > 3} />
+                  <p>{task ? <button className="plain" data-guide="elsewhere" onClick={() => enter(roleOf(task.who).id, order.id)}>Waits for the {roleOf(task.who).name.toLowerCase()}</button> : STATUS[order.status]}
+                    {me === PARTY.Seller && order.status === S.Listed && <> <button className="plain" disabled={Boolean(busy)} onClick={() => act('Taking it off sale', () => client.cancel(order.id), null)}>Take off sale</button></>}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {!others.length && !current && (
+          <section className="how">
+            <h2>How it works for you</h2>
+            <ol>{role.steps.map((text) => <li key={text}>{text}</li>)}</ol>
+            {me !== PARTY.Seller && !forSale.length && <button data-guide="empty" onClick={() => enter('seller')}>List an item as the seller</button>}
+          </section>
+        )}
       </div>
+      {current && listing}
     </div>
   )
-}
-
-function Empty({ text, action, go }) {
-  return <div className="empty"><p>{text}</p><button className="plain" onClick={go}>{action}</button></div>
 }
 
 /** The desk for one order. It loads the whole case first, because the AI check needs its history. */
@@ -238,7 +244,7 @@ function Offer({ order, client, me, book, act, busy, instead = null }) {
       <h2>{instead ? 'Say what you see' : LEG_NAMES[leg]}</h2>
       <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend={`What do you see before it goes ${ROUTE[leg][0] === me ? `to the ${partyName(other).toLowerCase()}` : 'to you'}?`} />
       <Signatures leg={leg} signed={ROUTE[leg].map((p) => p === me && Boolean(busy))} />
-      <button className="go" disabled={Boolean(busy) || evidence.pending} onClick={sign}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign what I see')}</button>
+      <button data-guide="offer" className="go" disabled={Boolean(busy) || evidence.pending} onClick={sign}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign what I see')}</button>
       <p>Your signature costs nothing. Nothing goes on the chain until the {partyName(other).toLowerCase()} signs the same thing.</p>
     </>
   )
@@ -264,14 +270,15 @@ function Answer({ order, client, chip, me, book, act, busy }) {
       {me === PARTY.Courier && leg === 2 && offer.scan.opened && Number(offer.scan.condition) > order.condition && (
         <p className="warn">Signing this means you accept all of the damage. If the box was sealed the whole time you had it, report it instead, and the jury can share the loss.</p>
       )}
+      {leg === 2 && Number(offer.scan.condition) === order.condition && order.liabilityBps.every((b) => b === 0) && <Payday order={order} opened={offer.scan.opened} />}
       <p className="say">{ROUTE[leg][1] === me ? 'Once you sign, the item is your responsibility.' : `Sign only if you agree with what the ${them} saw.`}</p>
       <div className="row">
-        <button className="go" disabled={Boolean(busy)} onClick={() => act('Signing and tapping the chip', () => acceptOffer(client, { orderId: order.id, offer, party: me, chip }))}>{busy ?? 'I see the same, sign'}</button>
+        <button data-guide="answer" className="go" disabled={Boolean(busy)} onClick={() => act('Signing and tapping the chip', () => acceptOffer(client, { orderId: order.id, offer, party: me, chip }))}>{busy ?? 'I see the same, sign'}</button>
         <button disabled={Boolean(busy)} onClick={() => setDisagree(true)}>I see something else</button>
       </div>
       {leg === 2 && me === PARTY.Buyer && offer.scan.opened && order.liabilityBps.every((b) => b === 0) && Number(offer.scan.condition) === order.condition && (
         <div className="keep">
-          <p><b>Already sure?</b> You can sign and keep it in one step. The seller gets 100% now and everyone's deposit is free. <strong>You give up the 7 days to return it.</strong></p>
+          <p><b>Already sure?</b> You can sign and keep it in one step. The seller gets 100% now, and everyone's deposit is free again. <strong>You give up the 7 days to return it.</strong></p>
           <button disabled={Boolean(busy)} onClick={() => act('Signing and paying everyone', () => acceptAndKeep(client, { orderId: order.id, offer, party: me, chip }, order.dispute.round))}>Sign, keep it, no returns</button>
         </div>
       )}
@@ -306,7 +313,7 @@ function Choose(props) {
       <h2>Your cup is here</h2>
       <p>You have until {new Date(props.order.deadline * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} to send it back. The rest of the seller's money stays locked until then.</p>
       <div className="row">
-        <button className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.close(props.order, props.me))}>{props.busy ?? 'Keep it'}</button>
+        <button data-guide="choose" className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.close(props.order, props.me))}>{props.busy ?? 'Keep it'}</button>
         <button disabled={Boolean(props.busy)} onClick={() => setBack(true)}>Send it back</button>
       </div>
     </>

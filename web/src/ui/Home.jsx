@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Belt } from '../scene/Belt.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { Film } from '../scene/Film.jsx'
+import { calm, Typed, WrittenHeading, useOpening } from '../scene/writing.jsx'
 import { checkPhotos } from '../ai/photoCheck.js'
 import { PRICE_WEI, STATUS, rupees } from '../domain.js'
 import { STORIES } from '../stories.js'
@@ -7,27 +8,27 @@ import { ROLES } from '../roles.js'
 
 const STOPS = ['Seller', 'Warehouse', 'Courier', 'Buyer']
 
-export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open, enter, cheat, setup }) {
+export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open, enter, cheat, setup, opening, onOpened }) {
   const stories = STORIES.filter((s) => mode === 'practice' || !s.sandboxOnly)
   return (
     <>
-      <Hero />
-      <section className="wide doors-section">
-        <h2>Pick your side of the parcel</h2>
+      <Journey key={opening} play={Boolean(opening)} onOpened={onOpened} enter={enter} cheat={cheat} />
+      <section className="wide" id="sides">
+        <WrittenHeading>Pick your side of the parcel</WrittenHeading>
         <p>Each role has its own page and its own key. Your key is your sign-in, so no company keeps a list of users.</p>
         <ul className="doors">
           {ROLES.map((r) => (
             <li key={r.id}>
               <button className="door" onClick={() => enter(r.id)}>
-                <span className="inside">{r.pitch}</span>
-                <span className="shutter"><b>{r.name}</b></span>
+                <img src={`./scenes/${r.id}.jpg`} alt="" loading="lazy" />
+                <span><b>{r.name}</b>{r.pitch}</span>
               </button>
             </li>
           ))}
         </ul>
       </section>
       <section className="wide">
-        <h2>Or watch a case play out</h2>
+        <WrittenHeading>Or watch a case play out</WrittenHeading>
         {needsSetup ? (
           <div className="panel">
             <p>{hasContract ? 'To run a case on the testnet you need a throwaway test account with a little free test ETH.' : 'The testnet contract is not set up here yet.'} Practice mode needs nothing.</p>
@@ -49,7 +50,7 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
       <TryTheAi />
       <TryTheSplit />
       <section className="wide dare">
-        <h2>Think you can cheat it?</h2>
+        <WrittenHeading>Think you can cheat it?</WrittenHeading>
         <p>Play the company. Forge a signature, drain the vault, bribe a juror. The real contract answers every attempt.</p>
         <button className="go big" onClick={cheat}>Try to cheat</button>
       </section>
@@ -57,29 +58,57 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
   )
 }
 
-function Hero() {
-  const [at, setAt] = useState(0)
-  const [broken, setBroken] = useState(false)
+const INTRO = 'Returns come back broken, and the wrong person pays. Here everyone who touches a parcel signs for it and puts money behind it.'
+
+/** One parcel, from the seller's hands to the moment it breaks. `at` is the stop where each scene plays. */
+const SCENES = [
+  { at: 0, shot: 'open' },
+  { at: 0, shot: 'close', title: 'The seller seals it', text: 'They lock a deposit before anyone can buy, so a refund is always covered.' },
+  { at: 1, shot: 'follow', title: 'The warehouse signs', text: 'The giver, the receiver and the item\'s chip sign the same scan. A copied label is refused.' },
+  { at: 2, shot: 'low', title: 'The courier knows the risk', text: 'Before signing, they see what a sealed box could cost them. Opening it together clears them of older damage.' },
+  { at: 3, shot: 'high', title: 'The buyer checks', text: 'An AI on their own device compares the photos and marks what changed. It never decides who pays.' },
+  { at: 3, shot: 'close', broken: true, title: 'Then it breaks', text: 'The record shows who had it. The contract pays from money that was locked before anything went wrong.' },
+]
+
+/** The front page is one long shot. Scrolling moves the parcel to the next scene. */
+function Journey({ play, onOpened, enter, cheat }) {
+  const road = useRef(null), canvas = useRef(null)
+  const [i, setI] = useState(0)
+  const n = useOpening({ hero: road, canvas, text: INTRO, play, onOpened })
   useEffect(() => {
-    if (broken) return
-    const timer = setInterval(() => setAt((i) => (i + 1) % STOPS.length), 2600)
-    return () => clearInterval(timer)
-  }, [broken])
-  const party = STOPS[at]
-  const loss = rupees((PRICE_WEI * 6n) / 10n)
+    const follow = () => {
+      const { top, height } = road.current.getBoundingClientRect()
+      const p = -top / (height - innerHeight)
+      setI(Math.min(SCENES.length - 1, Math.max(0, Math.floor(p * SCENES.length))))
+    }
+    follow()
+    addEventListener('scroll', follow, { passive: true })
+    addEventListener('resize', follow)
+    return () => { removeEventListener('scroll', follow); removeEventListener('resize', follow) }
+  }, [])
+  const scene = SCENES[i]
+  const last = i === SCENES.length - 1
   return (
-    <section className="hero" data-broken={broken}>
-      <Belt className="hero-canvas" names={STOPS} at={at} bad={broken ? [at] : []} mode={broken ? 'broken' : 'whole'} />
-      <div className="hero-text">
-        <h1>{broken ? <>The {party.toLowerCase()} did.</> : 'Who broke it?'}</h1>
-        <p>
-          {broken
-            ? at === 3
-              ? `It was signed for as perfect at the door, then it broke. ${loss} comes off the buyer's refund.`
-              : `It broke while the ${party.toLowerCase()} had it, so ${loss} leaves the ${party.toLowerCase()}'s bond. Nobody had to ask a marketplace.`
-            : 'Returns come back broken and the wrong person pays. Here everyone who touches the parcel signs for it and puts money behind it.'}
-        </p>
-        <button className="go big" onClick={() => setBroken(!broken)}>{broken ? 'Send another parcel' : 'Break the parcel'}</button>
+    <section className="journey" ref={road} style={{ '--scenes': SCENES.length }}>
+      <div className="shot">
+        <Film className="shot-canvas" names={STOPS} at={scene.at} shot={scene.shot} bad={scene.broken ? [scene.at] : []} mode={scene.broken ? 'broken' : 'whole'} lightsUp={play} />
+        <canvas className="light" ref={canvas} aria-hidden="true" />
+        <div className="line intro" data-on={i === 0} inert={i !== 0}>
+          <h1>Who broke it?</h1>
+          <p><Typed text={INTRO} n={n} /></p>
+          <div className="row">
+            <button className="go big" data-guide="start" onClick={() => enter('seller')}>Start an order</button>
+            <button className="big" onClick={() => document.getElementById('sides').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' })}>Pick another role</button>
+          </div>
+        </div>
+        {SCENES.slice(1).map((s, k) => (
+          <div key={s.title} className="line" data-on={i === k + 1} data-past={i > k + 1} inert={i !== k + 1}>
+            <h2>{s.title}</h2>
+            <p>{s.text}</p>
+            {s.broken && <div className="row"><button className="go big" onClick={() => enter('seller')}>Start an order</button><button className="big" onClick={cheat}>Try to cheat</button></div>}
+          </div>
+        ))}
+        <p className="hint" aria-hidden="true" data-on={!last}>{play && n !== Infinity ? 'Press any key to skip' : 'Scroll to follow the parcel'}</p>
       </div>
     </section>
   )
@@ -110,7 +139,7 @@ function TryTheAi() {
         <input type="range" min="0" max="100" value={cut} onChange={(e) => setCut(Number(e.target.value))} aria-label="Slide between the two photos" />
       </div>
       <div>
-        <h2>AI spots what changed</h2>
+        <WrittenHeading>AI spots what changed</WrittenHeading>
         <p>Drag across the photo. The left side was taken before sealing, the right side after delivery.</p>
         <p>The AI lines the two up and marks what is new. It runs on your own device, so photos stay private and each check is free. Its report is fingerprinted on the blockchain, so anyone with the photos can run it again. It gives evidence and never decides who pays.</p>
         <button className="go" disabled={state === 'scanning'} onClick={run}>{state === 'scanning' ? 'Scanning' : 'Scan for damage'}</button>
@@ -142,7 +171,7 @@ function TryTheSplit() {
         ))}
       </div>
       <div>
-        <h2>No clue? Careless firms pay more</h2>
+        <WrittenHeading>No clue? Careless firms pay more</WrittenHeading>
         <p>A cup breaks inside a sealed box and nobody could have seen it. The buyer still gets ₹{total.toLocaleString('en-IN')} back.</p>
         <p>The three firms share the loss by track record. Drag the sliders and watch a firm's share grow with every parcel it has broken.</p>
         <p>An honest firm can avoid a share by opening the box when it takes over.</p>

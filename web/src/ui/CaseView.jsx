@@ -52,12 +52,10 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
   return (
     <div className="page">
-      <div className="case-head">
+      <Route order={order} title={story?.title ?? `Order ${order.id}`}>
+        <p>{story ? `Order ${order.id}, ` : ''}{rupees(order.price)} cup and saucer{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
         <button className="plain" onClick={back}>Back</button>
-        <h1>{story?.title ?? `Order ${order.id}`}</h1>
-        <p>Order {order.id}, {rupees(order.price)} cup and saucer{story?.steps.length ? `, step ${Math.min(done + 1, story.steps.length)} of ${story.steps.length}` : ''}</p>
-      </div>
-      <Route order={order} />
+      </Route>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="columns">
         <div>
@@ -96,15 +94,15 @@ function Outcome({ order, client, mine, act, busy }) {
   const buyerLoss = kept ? 0n : settled.args.paidByParty[PARTY.Buyer]
   return (
     <section className="panel outcome">
-      <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : 'Nobody owes anything'}</h2>
+      <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : order.condition === 3 ? 'The buyer is refunded' : 'Nobody owes anything'}</h2>
       <ul>
         {paid.map(({ i, v }) => <li key={i}><strong>{partyName(i)}</strong> pays <b><Count value={Number(v)} show={(n) => rupees(BigInt(n))} /></b> {i === PARTY.Buyer ? 'out of the refund' : 'from the bond'}</li>)}
         <li><strong>Buyer</strong> {kept ? <>keeps the item{compensated > 0n && <> and receives {rupees(compensated)}</>}</> : <>is refunded <b><Count value={Number(order.price - buyerLoss)} show={(n) => rupees(BigInt(n))} /></b></>}</li>
-        <li><strong>Seller</strong> {kept ? <>receives the full {rupees(order.price)}</> : compensated > 0n ? <>receives {rupees(compensated)} for the loss</> : <>has the item back</>}</li>
+        <li><strong>Seller</strong> {kept ? <>receives the full {rupees(order.price)}</> : compensated > 0n ? <>receives {rupees(compensated)} for the loss</> : order.condition === 3 ? <>is paid nothing, because the item was not what they sold</> : <>has the item back</>}</li>
       </ul>
       <p>No platform approved this. The contract paid it out of the money already locked.</p>
       {mine && free > 0n && (
-        <button className="go" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
+        <button data-guide="withdraw" className="go" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
           {busy ?? `Withdraw the buyer's balance, ${rupees(free)}`}
         </button>
       )}

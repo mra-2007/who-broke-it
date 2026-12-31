@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { explainError } from '../chain/client.js'
 import { CONDITIONS, STATUS } from '../domain.js'
+import { Label } from './Stage.jsx'
 
 export const itemLink = (tag) => `${location.origin}${location.pathname}#live/item/${tag}`
 
@@ -35,6 +36,10 @@ export function Item({ client, tag, open }) {
   return (
     <section className="page">
       <h1>Item history</h1>
+      <div className="passport">
+      <Label kind="Item passport" name="Cup and saucer" code={tag}>
+        <b className="rubber" data-c={item.condition}>{CONDITIONS[item.condition].name}</b>
+      </Label>
       <div className="panel">
         <dl>
           <dt>Chip</dt><dd><code className="full">{tag}</code></dd>
@@ -44,6 +49,7 @@ export function Item({ client, tag, open }) {
           <dt>Times sold</dt><dd>{item.timesSold}</dd>
         </dl>
         <p>This page came from a printed label, which anyone can copy. Only a signature from the item's chip proves that this is the real item.</p>
+      </div>
       </div>
       <h2>Its orders</h2>
       <ul className="orders">

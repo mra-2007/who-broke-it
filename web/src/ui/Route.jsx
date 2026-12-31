@@ -1,7 +1,8 @@
-import { Belt } from '../scene/Belt.jsx'
+import { Stage } from './Stage.jsx'
 import { LEG_NAMES, ROUTE, S, partyName, seen } from '../domain.js'
 
-// The route as a conveyor belt with one gate per holder. A gate turns red where the item got worse.
+// The top of a case: the parcel at its current holder, and below it what each one signed. A gate turns
+// red where the item got worse.
 const HOLDERS = [...ROUTE.map(([giver]) => giver), 0]
 
 function readRoute(order) {
@@ -24,13 +25,13 @@ function readRoute(order) {
   return { pieces, scans, bad, settled, lostOnTheWay }
 }
 
-export function Route({ order }) {
+export function Route({ order, title, children }) {
   const { pieces, scans, bad, settled, lostOnTheWay } = readRoute(order)
   const mode = order.condition === 3 ? 'gone' : bad.length || order.condition === 2 ? 'broken' : 'whole'
   return (
-    <div className="track" style={{ '--pieces': pieces.length }}>
-      <Belt className="track-canvas" flat names={pieces.map(partyName)} at={order.nextLeg} bad={bad} mode={mode} />
-      <ol className="route" aria-label="Who held the item">
+    <>
+      <Stage title={title} names={pieces.map(partyName)} at={order.nextLeg} bad={bad} mode={mode}>{children}</Stage>
+      <ol className="route" style={{ '--pieces': pieces.length }} aria-label="Who held the item">
         {pieces.map((party, i) => {
           const here = !settled && i === order.nextLeg
           const scan = scans.get(i)
@@ -44,6 +45,6 @@ export function Route({ order }) {
           )
         })}
       </ol>
-    </div>
+    </>
   )
 }

@@ -23,7 +23,9 @@ const info = infos.find((i) => i.input?.sources?.['contracts/src/CustodyEscrow.s
 if (!info) throw new Error('No build info. Run: forge build --skip test --build-info --force')
 const { metadata } = JSON.parse(readFileSync(join(out, 'CustodyEscrow.sol/CustodyEscrow.json')))
 const compilerVersion = metadata.compiler.version
-const { language, sources, settings } = info.input
+const { language, settings } = info.input
+// Only the files that the escrow needs, so that other contracts cannot change its verification input.
+const sources = Object.fromEntries(Object.keys(metadata.sources).sort().map((name) => [name, info.input.sources[name]]))
 writeFileSync(
   join(root, 'web/public/verify-input.json'),
   JSON.stringify({ compilerVersion, stdJsonInput: { language, sources, settings } }),
