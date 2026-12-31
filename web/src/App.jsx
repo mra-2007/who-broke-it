@@ -169,7 +169,7 @@ export function App() {
       await client.prepareCast(setBusy)
       const seeded = story.seedCourierRecord && client.sandbox && !client.seeded
       if (seeded) {
-        setBusy('Adding one earlier damaged parcel to the courier\'s record')
+        setBusy(`Adding one earlier damaged parcel to the courier's record${client.isInsured(client.roles[PARTY.Courier].address) ? '. Your device asks for two extra signatures' : ''}`)
         await seedCourierRecord(client)
         client.seeded = true
       }

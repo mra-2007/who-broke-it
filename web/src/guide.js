@@ -48,7 +48,7 @@ export const STEPS = {
 export const QUESTIONS = [
   { q: 'Is this real money?', a: 'No. Practice runs inside this page, and Sepolia uses free test ETH. Rupee amounts are only labels.', also: 'pay cost free rupees eth safe lose' },
   { q: 'What does it cost to use?', a: 'Signing, photos and AI checks are free. Sending a step to the blockchain costs a small network fee, which anyone can pay for you. The case page shows it for each order.', also: 'fee gas price charge expensive' },
-  { q: 'Why is my money locked?', a: 'It is a deposit. Everyone who holds the parcel locks 115% of its price, so damage is always covered. You get it back when the order closes, less anything you have to pay.', also: 'deposit bond stuck' },
+  { q: 'Why is my money locked?', a: 'It is a deposit. The seller, warehouse and courier each lock 115% of its price, so damage is always covered. You get it back when the order closes, less anything you have to pay.', also: 'deposit bond stuck' },
   { q: 'How do I get a refund?', a: 'On the buyer page, press Send it back and hand it to the courier. When the seller has checked it, or their time runs out, you are refunded. Damage you caused is taken off.', also: 'return money back send' },
   { q: 'The item came broken. What now?', a: 'If you can see it at the door, press "I see something else" and choose the real condition. If you find it later, press "Something is wrong with the item" and add a photo.', also: 'damaged wrong fake different cracked problem report' },
   { q: 'Who pays when nobody knows who broke it?', a: 'The seller, warehouse and courier share it. A firm that has broken more parcels pays a bigger share. The buyer does not pay, unless a clue or the jury points to them.', also: 'fault blame liable share split' },

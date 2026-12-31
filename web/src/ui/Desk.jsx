@@ -3,7 +3,7 @@ import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
 import { Reel } from './motion.jsx'
 import { Claim } from './Claim.jsx'
-import { Conditions, Evidence, ScanForm, Signatures, useEvidence } from './parts.jsx'
+import { Conditions, Evidence, Risk, ScanForm, Signatures, useEvidence } from './parts.jsx'
 import {
   LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
 } from '../domain.js'
@@ -72,6 +72,9 @@ function Handover({ order, step, client, chip, act, busy }) {
     <>
       <h2>{LEG_NAMES[leg]}: {partyName(giver).toLowerCase()} to {partyName(receiver).toLowerCase()}</h2>
       <ScanForm order={order} leg={leg} scan={scan} onChange={setScan} evidence={evidence} legend="What do both of them see?" />
+      {[PARTY.Warehouse, PARTY.Courier].includes(receiver) && scan.condition === order.condition && (
+        <div><p>What the {partyName(receiver).toLowerCase()} is told before it signs:</p><Risk order={order} scan={scan} me={receiver} /></div>
+      )}
       <Signatures leg={leg} signed={busy ? [1, 1, 1] : []} />
       <div className="row">
         <button data-guide="handover" className="go" disabled={Boolean(busy) || evidence.pending} onClick={run(chip)}>{busy ?? (evidence.pending ? 'Checking the photo' : 'Sign and hand over')}</button>
@@ -117,6 +120,7 @@ export function Settle({ order, step, client, act, busy, expired }) {
   const owner = order.status === S.Returned ? PARTY.Seller : PARTY.Buyer
   const text = order.status === S.Delivered ? 'The buyer keeps the item and does not wait for the return window to end.'
     : order.status === S.Returned ? 'The seller has checked the item and accepts it back.'
+    : order.condition === 3 ? 'The clock ran out. The item is already signed as lost, so the signed record decides who pays.'
     : `Time ran out while the ${partyName(holderAt(order.nextLeg)).toLowerCase()} had the item, so it counts as lost there.`
   return (
     <>

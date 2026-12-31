@@ -501,6 +501,8 @@ aside .clock b { font-size: 1.3rem; }
   .signatures li { padding: 11px; }
   .signatures b > span:first-child, .signatures .tick { display: none; }
   .payments li { grid-template-columns: 1fr 26px auto auto; gap: 10px; font-size: 1rem; }
+  .passport .panel > dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .passport dl > dd { margin-bottom: 10px; }
   .drift { left: 0; top: -1.4em; padding: 0; }
   .risk { align-items: start; flex-direction: column; gap: 8px; }
   .how li { grid-template-columns: 44px 1fr; }

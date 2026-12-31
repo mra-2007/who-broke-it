@@ -77,6 +77,7 @@ function Journey({ play, onOpened, enter, cheat }) {
   const n = useOpening({ hero: road, canvas, text: INTRO, play, onOpened })
   useEffect(() => {
     const follow = () => {
+      if (!road.current) return
       const { top, height } = road.current.getBoundingClientRect()
       const p = -top / (height - innerHeight)
       setI(Math.min(SCENES.length - 1, Math.max(0, Math.floor(p * SCENES.length))))

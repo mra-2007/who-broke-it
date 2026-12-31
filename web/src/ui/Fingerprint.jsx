@@ -47,6 +47,7 @@ export function Fingerprint({ client, book, act, busy }) {
           <div>
             <h2>Work without a wallet</h2>
             <p>Sign with your fingerprint, face or PIN. An insurer puts up the {bond} deposit, and you never hold money. It starts with the next item that is listed.</p>
+            <p>If this computer's own fingerprint or PIN does not work, choose your phone when the browser offers it, or open this site on the phone.</p>
             {!passkeysWork() && <p className="warn">This browser does not support fingerprint keys.</p>}
           </div>
           <button disabled={Boolean(busy) || !passkeysWork()} onClick={turnOn}>{busy ?? 'Turn on fingerprint signing'}</button>

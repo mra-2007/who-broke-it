@@ -480,7 +480,7 @@ export function explainError(error) {
   }
   if (known[name]) return known[name]
   if (error?.name === 'NotAllowedError') return 'The fingerprint step was cancelled, or this device does not have that key.'
-  if (['NotSupportedError', 'SecurityError', 'ConstraintError'].includes(error?.name)) return 'This browser cannot make a fingerprint key here. Try Chrome, Edge or Safari on a device with a screen lock.'
+  if (['NotSupportedError', 'SecurityError', 'ConstraintError'].includes(error?.name)) return 'This browser cannot make a fingerprint key here. Choose your phone when the browser offers it, or open this site on a phone. Practice works there on its own.'
   if (error?.code === 'INSUFFICIENT_FUNDS') return 'The paying account needs more test ETH.'
   return error?.shortMessage ?? error?.message ?? 'Something went wrong.'
 }

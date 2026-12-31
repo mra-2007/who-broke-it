@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { photoWarning } from '../ai/photoCheck.js'
 import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { CONDITIONS, PARTIES, ROUTE, partyName, rupees, seen } from '../domain.js'
+import { shareAfter } from '../risk.js'
 import { Scribble, Tick } from './motion.jsx'
 import { FINDINGS, PhotoCheck } from './PhotoCheck.jsx'
 
@@ -164,3 +165,20 @@ export function Conditions({ value, onChange, min, legend }) {
   )
 }
 
+/** What a firm takes on by signing, from the same formula as the contract. */
+export function Risk({ order, scan, me }) {
+  const share = shareAfter(order, scan, me)
+  const loss = (order.price * 6n) / 10n
+  return (
+    <div className="risk">
+      <b><Count value={Number((loss * BigInt(Math.round(share * 1e4))) / 10000n)} show={(n) => rupees(BigInt(n))} /></b>
+      <p>{scan.opened
+        ? 'is your risk for damage from before you. The box was opened, so you only answer for what happens next.'
+        : share === 0
+        ? 'is your risk for damage from before you. The seal or the weight already changed, and that points to somebody else.'
+        : share === 1
+        ? 'is what you would pay if the cup is broken inside. The seal or the weight changed while you had it before.'
+        : `of a ${rupees(loss)} loss would be yours if the cup turns out broken inside and nobody can say when. Open the box together before you sign, and it is ₹0.`}</p>
+    </div>
+  )
+}

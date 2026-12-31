@@ -2,13 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { explainError } from '../chain/client.js'
 import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, RETURN_WINDOW, ROUTE, S, STATUS, holderAt, partyName, rupees } from '../domain.js'
 import { JURY, acceptAll, acceptAndKeep, acceptOffer, makeOffer, nextTask } from '../offers.js'
-import { shareAfter } from '../risk.js'
 import { ROLES } from '../roles.js'
 import { Clock, Drift, Scribble, Tick } from './motion.jsx'
 import { Label, Mini, Stage } from './Stage.jsx'
 import { Fingerprint } from './Fingerprint.jsx'
 import { Jury, Report, Settle } from './Desk.jsx'
-import { Count, Payday, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
+import { Count, Payday, Risk, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
 
 const roleOf = (who) => (who === JURY ? ROLES.at(-1) : ROLES[who])
 
@@ -293,24 +292,6 @@ function Answer({ order, client, chip, me, book, act, busy }) {
 }
 
 const Prompt = () => <p>Your device will ask for your fingerprint, face or PIN.</p>
-
-/** What a firm takes on by signing, from the same formula as the contract. */
-function Risk({ order, scan, me }) {
-  const share = shareAfter(order, scan, me)
-  const loss = (order.price * 6n) / 10n
-  return (
-    <div className="risk">
-      <b><Count value={Number((loss * BigInt(Math.round(share * 1e4))) / 10000n)} show={(n) => rupees(BigInt(n))} /></b>
-      <p>{scan.opened
-        ? 'is your risk for damage from before you. The box was opened, so you only answer for what happens next.'
-        : share === 0
-        ? 'is your risk for damage from before you. The seal or the weight already changed, and that points to somebody else.'
-        : share === 1
-        ? 'is what you would pay if the cup is broken inside. The seal or the weight changed while you had it before.'
-        : `of a ${rupees(loss)} loss would be yours if the cup turns out broken inside and nobody can say when. Open the box together before you sign, and it is ₹0.`}</p>
-    </div>
-  )
-}
 
 function Choose(props) {
   const [back, setBack] = useState(false)
