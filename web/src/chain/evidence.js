@@ -1,4 +1,4 @@
-// Photos and notes never leave this browser. The chain gets one salted fingerprint, which later
+// Photos and notes stay in this browser unless the person saves a case file. The chain gets one salted fingerprint, which later
 // proves that a photo shown to the jury is the one both sides signed for.
 import { concat, hexlify, keccak256, randomBytes, toUtf8Bytes } from 'ethers'
 
@@ -23,9 +23,13 @@ export function fingerprint({ salt, photo, note, check }) {
  *        of the evidence that holds the earlier photo
  */
 export function saveEvidence({ photo = '', note = '', check = null }) {
-  const item = { salt: hexlify(randomBytes(32)), photo, note, check }
-  const hash = fingerprint(item)
-  let all = Object.entries({ ...load(), [hash]: item })
+  return importEvidence([{ salt: hexlify(randomBytes(32)), photo, note, check }])[0]
+}
+
+/** Stores items under their own fingerprints, newest last, and returns those fingerprints. */
+export function importEvidence(items) {
+  const hashes = items.map(fingerprint)
+  let all = Object.entries({ ...load(), ...Object.fromEntries(items.map((item, i) => [hashes[i], item])) })
   while (all.length) {
     try {
       localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(all)))
@@ -36,7 +40,7 @@ export function saveEvidence({ photo = '', note = '', check = null }) {
       all = all.slice(Math.ceil(all.length / 2))
     }
   }
-  return hash
+  return hashes
 }
 
 /** Returns the local copy, with `matches` telling whether it still fits the on-chain hash. */

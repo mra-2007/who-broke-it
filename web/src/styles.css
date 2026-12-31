@@ -116,6 +116,12 @@ input[type='number'] { width: 100px; }
 .check-photos div p { font-size: 15px; color: var(--soft); }
 .check-photos div p[data-bad] { font-size: 17px; font-weight: 600; color: var(--ink); }
 .check-photos div p[data-bad='true'] { color: var(--broken); }
+.button { display: inline-flex; align-items: center; cursor: pointer; border: 2px solid var(--rule); padding: 8px 16px; min-height: 44px; font-weight: 600; }
+.button:hover { background: var(--ink); color: var(--label); }
+.button:has(:focus-visible) { outline: 3px solid #1257d6; outline-offset: 2px; }
+.button input { position: absolute; opacity: 0; width: 1px; pointer-events: none; }
+.label { margin: 0; display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; }
+.label figcaption { font-size: 14px; line-height: 1.35; color: var(--soft); }
 .warn { color: var(--broken); font-weight: 600; }
 .desk > p:last-child:not(.say) { font-size: 15px; color: var(--soft); }
 

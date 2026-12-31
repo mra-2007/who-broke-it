@@ -5,7 +5,10 @@ import { readEvidence } from '../chain/evidence.js'
 import { CONDITIONS, LEG_NAMES, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
 import { STORIES, stepsDone } from '../stories.js'
 import { Route } from './Route.jsx'
+import { CaseFile } from './CaseFile.jsx'
+import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
+import { ItemLabel } from './Item.jsx'
 
 export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const [order, setOrder] = useState(null)
@@ -13,6 +16,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const [error, setError] = useState(null)
   const [skipped, setSkipped] = useState(false)
   const [gas, setGas] = useState(0n)
+  const [imports, setImports] = useState(0) // remounts what reads local evidence
 
   const refresh = useCallback(async () => {
     const next = await client.loadCase(orderId)
@@ -59,16 +63,20 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           {order.status === S.Settled ? (
             <Outcome order={order} client={client} mine={mine} act={act} busy={busy} />
           ) : mine ? (
-            <Desk key={`${done}-${order.status}`} order={order} step={step} client={client} chip={client.makeChip(chip)} act={act} busy={busy} onSkip={() => setSkipped(true)} />
+            <Desk key={`${done}-${order.status}-${imports}`} order={order} step={step} client={client} chip={client.makeChip(chip)} act={act} busy={busy} onSkip={() => setSkipped(true)} />
           ) : (
             <section className="panel"><h2>View only</h2><p>This order belongs to a different test account, so you can inspect it but not act on it.</p></section>
+          )}
+          {order.dispute.round > 0 && !(mine && order.status === S.Disputed) && (
+            <section className="panel"><h2>The evidence</h2><Claim key={imports} order={order} /></section>
           )}
           <Log order={order} live={!client.sandbox} gas={gas} />
         </div>
         <aside>
           <Money order={order} />
           <Suspects order={order} />
-          <Passport order={order} />
+          <Passport order={order} live={!client.sandbox} />
+          <CaseFile order={order} onOpened={() => setImports((n) => n + 1)} />
         </aside>
       </div>
     </>
@@ -148,7 +156,7 @@ function Suspects({ order }) {
   )
 }
 
-function Passport({ order }) {
+function Passport({ order, live }) {
   const { passport } = order
   const who = (a) => {
     const i = [order.seller, order.warehouse, order.courier, order.buyer].indexOf(a)
@@ -165,6 +173,7 @@ function Passport({ order }) {
         <dt>Condition</dt><dd>{CONDITIONS[condition].name}</dd>
       </dl>
       <p>{condition === 0 ? 'This unit belongs to one seller and cannot be swapped with another seller\'s stock.' : 'This stays with the item, so it can never be listed as new again.'}</p>
+      {live && <ItemLabel tag={order.tag} />}
     </section>
   )
 }

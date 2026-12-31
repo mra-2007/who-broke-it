@@ -1,16 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Wallet, parseEther } from 'ethers'
+import { Wallet, isAddress, parseEther } from 'ethers'
 import { Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
 import { CONDITION, NORMAL_WEIGHT, PARTY, STATUS } from './domain.js'
 import { STORIES } from './stories.js'
 import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
+import { Item } from './ui/Item.jsx'
 import { Setup } from './ui/Setup.jsx'
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`wbi.${k}`)) } catch { return null } },
   set: (k, v) => { try { localStorage.setItem(`wbi.${k}`, JSON.stringify(v)) } catch { /* private mode */ } },
+}
+
+/** `#live`, `#live/order/5` and `#live/item/0x…` can be shared. Practice cases exist only in this tab. */
+function readLink() {
+  const [mode, page, value] = location.hash.slice(1).split('/')
+  if (mode !== 'live') return { mode: 'sandbox', view: { page: 'home' } }
+  if (page === 'order' && /^[1-9]\d{0,9}$/.test(value)) return { mode, view: openView(mode, Number(value)) }
+  if (page === 'item' && isAddress(value)) return { mode, view: { page: 'item', tag: value } }
+  return { mode, view: { page: 'home' } }
+}
+const linkTo = (view) => (view.page === 'case' ? `#live/order/${view.orderId}` : view.page === 'item' ? `#live/item/${view.tag}` : '#live')
+/** Adds which story and chip this browser used for an order, if it started that order. */
+function openView(mode, orderId) {
+  const known = mode === 'live' ? Object.entries(store.get('cases.live') ?? {}).findLast(([k]) => k.endsWith(`:${orderId}`))?.[1] : null
+  return { page: 'case', orderId, story: known?.story ?? null, chip: known?.chip ?? null }
 }
 
 async function startSandbox() {
@@ -46,9 +62,9 @@ async function seedCourierRecord(client) {
 }
 
 export function App() {
-  const [mode, setMode] = useState(location.hash.startsWith('#live') ? 'live' : 'sandbox')
+  const [mode, setMode] = useState(() => readLink().mode)
   const [client, setClient] = useState(null)
-  const [view, setView] = useState({ page: 'home' })
+  const [view, setView] = useState(() => readLink().view)
   const [busy, setBusy] = useState('Starting the practice chain')
   const [error, setError] = useState(null)
   const generation = useRef(0)
@@ -69,6 +85,12 @@ export function App() {
   }, [])
 
   useEffect(() => { connect(mode) }, [mode, connect])
+  useEffect(() => { if (mode === 'live') history.replaceState(null, '', linkTo(view)) }, [mode, view])
+  useEffect(() => {
+    const follow = () => { const next = readLink(); setMode(next.mode); setView(next.view) }
+    addEventListener('hashchange', follow)
+    return () => removeEventListener('hashchange', follow)
+  }, [])
 
   const switchMode = (next) => {
     if (next === mode) return
@@ -102,10 +124,7 @@ export function App() {
     }
   }
 
-  const open = (orderId) => {
-    const known = client.sandbox ? null : store.get(`cases.${mode}`)?.[`${client.address}:${orderId}`]
-    setView({ page: 'case', orderId, story: known?.story ?? null, chip: known?.chip ?? null })
-  }
+  const open = (orderId) => setView(openView(mode, orderId))
 
   const needsSetup = mode === 'live' && client && !client.canAct
   return (
@@ -127,7 +146,9 @@ export function App() {
         {view.page === 'setup' && client && (
           <Setup client={client} store={store} reconnect={() => connect('live')} done={() => setView({ page: 'home' })} />
         )}
-        {view.page === 'case' && client && (
+        {view.page !== 'home' && view.page !== 'setup' && client && !client.address && <p className="notice">The testnet contract is not set up here yet.</p>}
+        {view.page === 'item' && client?.address && <Item client={client} tag={view.tag} open={open} />}
+        {view.page === 'case' && client?.address && (
           <CaseView key={`${client.address}:${view.orderId}`} client={client} {...view} back={() => setView({ page: 'home' })} />
         )}
       </main>

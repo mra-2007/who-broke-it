@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
 import { readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
+import { Claim } from './Claim.jsx'
 import { PhotoCheck } from './PhotoCheck.jsx'
 import {
   CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTIES, PARTY, ROUTE, S, holderAt, partyName, rupees,
@@ -189,20 +190,6 @@ function Skip({ order, client, act, busy, onSkip }) {
       <h2>Let the clock run out</h2>
       <p>The {partyName(holderAt(order.nextLeg)).toLowerCase()} has the item. This jumps ahead {days} days, which only the practice chain can do.</p>
       <button className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Skipping ahead', () => client.sandbox.skipTime(days * 86400))) onSkip() }}>{busy ?? `Skip ${days} days`}</button>
-    </>
-  )
-}
-
-/** What the jury was sent: the claim, the photos and the AI report, checked against the chain. */
-function Claim({ order }) {
-  const opened = order.history.filter((e) => e.name === 'DisputeOpened').at(-1)
-  const [claim] = useState(() => readEvidence(opened.args.evidence))
-  const [before] = useState(() => (claim?.check ? readEvidence(claim.check.before) : null))
-  if (!claim) return <p>The claim's evidence is not on this device.</p>
-  return (
-    <>
-      <p>The claim: “{claim.note}” {claim.matches ? 'It matches the fingerprint on the chain.' : 'It does not match the fingerprint on the chain.'}</p>
-      {before?.photo && <PhotoCheck before={before.photo} after={claim.photo} saved={claim.check.report} />}
     </>
   )
 }

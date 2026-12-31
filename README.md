@@ -41,7 +41,7 @@ In both cases, the company that decides also runs the warehouse, picks the couri
 When a dispute has a photo, a small vision model compares it with the photo from an earlier handover. It lines the two up, says whether it looks like a different item, and marks the areas that changed.
 
 - **It runs on the user's own device.** There is no server, API key or fee per check, and photos are never uploaded.
-- **Anyone can check it.** The report names the exact model by its hash, and the report's own hash goes on the chain with the claim. A juror with the photos can run the same model again and see whether it agrees.
+- **Anyone can check it.** The report names the exact model by its hash, and the report's own hash goes on the chain with the claim. **Save case file** moves the photos to a juror's device, where every item is checked against its fingerprint on the chain and the same model can be run again.
 - **It never decides who pays.** It is evidence for the jurors.
 
 It marks areas that changed. It is not a trained damage detector, and it can miss small cracks. The sample photos in the app have their damage drawn on.
@@ -76,6 +76,7 @@ Each item carries an NFC chip that holds its own private key, such as the [Arx H
 ## The other three tracks, lightly
 
 - **Counterfeits:** the item passport shows which seller first registered the chip, and every owner since. It proves origin, not that the first seller was honest.
+- **Every item has a page.** On the testnet, a QR label opens the item's history on any phone. The label is only a link and can be copied. The chip is what proves the item.
 - **Commingling:** a fake or a mixed-up unit is a dispute like any other, with the same suspects and the same bonds. Each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable.
 - **Payouts:** 90% at an opened delivery or 50% at a sealed one, safely, because the seller's bond covers a full refund.
 

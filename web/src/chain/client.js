@@ -264,6 +264,19 @@ export class Client {
       .map(({ hash, event }) => ({ hash, name: event.name, args: event.args }))
   }
 
+  /** An item's passport, and its orders among the latest 50 on this contract. */
+  async loadItem(tag) {
+    const [passport, orders] = await Promise.all([this.reader.passportOf(tag), this.listOrders(50)])
+    return {
+      registered: BigInt(passport.origin) !== 0n,
+      origin: passport.origin,
+      owner: passport.owner,
+      condition: Number(passport.condition),
+      timesSold: Number(passport.timesSold),
+      orders: orders.filter((o) => o.tag.toLowerCase() === tag.toLowerCase()),
+    }
+  }
+
   async listOrders(limit = 8) {
     const count = Number(await this.reader.orderCount())
     const ids = Array.from({ length: Math.min(limit, count) }, (_, i) => count - i)

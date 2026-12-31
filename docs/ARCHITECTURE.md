@@ -99,7 +99,7 @@ The report holds the model's hash, the similarity, the finding and the boxes. It
 
 ## Privacy
 
-On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos, notes and AI reports stay on the device. The salt stops anyone guessing a short note from its hash.
+On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos, notes and AI reports stay on the device, unless someone saves a case file and sends it to a juror. The salt stops anyone guessing a short note from its hash.
 
 Order prices and account activity are public, so a firm's volume can be estimated. Buyers should use a fresh address per order.
 
@@ -118,7 +118,9 @@ Gas per transaction, measured by running the app's own client on its in-page cha
 
 A disputed order adds a report, a jury draw (about 184,000) and a verdict.
 
-At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 978,000 gas costs about $0.03, before the layer 2's data fee. On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
+At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 978,000 gas costs about $0.03, before the layer 2's data fee. A van-load of handovers can share one transaction, because `handover` does not care who sends it. In a test on the in-page chain, 20 handovers cost 83,907 gas each one by one and 52,091 each in one batch, which is 38% less. A handover with a wrong chip signature was skipped and the others were recorded. That test used a small copy of Multicall3's `aggregate3`, not the public deployment, and batching is not in the app yet.
+
+On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
 
 ## Limits
 
