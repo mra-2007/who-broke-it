@@ -6,6 +6,7 @@ import { readEvidence } from '../chain/evidence.js'
 import { CONDITIONS, LEG_NAMES, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
 import { STORIES, stepsDone } from '../stories.js'
 import { Route } from './Route.jsx'
+import { Detective } from './Detective.jsx'
 import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
@@ -70,6 +71,7 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           {order.dispute.round > 0 && !(mine && order.status === S.Disputed) && (
             <section className="panel"><h2>The evidence</h2><Claim key={imports} order={order} /></section>
           )}
+          <Detective key={`d${imports}-${order.history.length}`} order={order} />
           <Log order={order} live={!client.sandbox} />
         </div>
         <aside>

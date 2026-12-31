@@ -255,6 +255,142 @@ contract CustodyEscrowTest is Base {
         escrow.drawJury(id);
     }
 
+    // ------------------------------------------------- closing by signature
+
+    function _closeSig(Vm.Wallet memory w, uint256 id) internal view returns (bytes memory) {
+        return _sign(
+            w,
+            escrow.closeDigest(
+                id, escrow.getOrder(id).nextLeg, escrow.getDispute(id).round, escrow.getOrder(id).condition
+            )
+        );
+    }
+
+    function test_BuyerClosesAtTheDoorWithASignature_SellerPaidInFull() public {
+        uint256 id = _deliver(Condition.Perfect);
+        bytes memory sig = _closeSig(buyer, id);
+        vm.prank(address(0xCAFE)); // anyone can relay it
+        escrow.settleWithSig(id, sig);
+        assertEq(_status(id), uint256(Status.Settled));
+        assertEq(escrow.available(seller.addr), START + PRICE);
+        assertEq(escrow.locked(warehouse.addr) + escrow.locked(courier.addr) + escrow.locked(seller.addr), 0);
+        assertEq(escrow.passportOf(tag.addr).owner, buyer.addr);
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.WrongStatus.selector, Status.Settled));
+        escrow.settleWithSig(id, sig);
+    }
+
+    function test_SellerClosesAReturnWithASignature() public {
+        uint256 id = _deliver(Condition.Perfect);
+        for (uint256 i; i < 3; ++i) {
+            _hand(id, Condition.Perfect);
+        }
+        bytes memory wrong = _closeSig(buyer, id);
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.BadSignature.selector, seller.addr));
+        escrow.settleWithSig(id, wrong);
+        escrow.settleWithSig(id, _closeSig(seller, id));
+        assertEq(escrow.available(buyer.addr), PRICE);
+    }
+
+    function test_CloseSignatureDiesWithAReportOrAReturn() public {
+        uint256 id = _deliver(Condition.Perfect);
+        bytes memory old = _closeSig(buyer, id);
+        _dispute(id, buyer.addr);
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.WrongStatus.selector, Status.Disputed));
+        escrow.settleWithSig(id, old);
+        _draw(id);
+        _resolve(id, Verdict(Party.None, Condition.Perfect, false, 0), 2);
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.BadSignature.selector, buyer.addr));
+        escrow.settleWithSig(id, old);
+        bytes memory second = _closeSig(buyer, id);
+        _hand(id, Condition.Perfect); // the buyer sends it back after all
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.WrongStatus.selector, Status.Returning));
+        escrow.settleWithSig(id, second);
+    }
+
+    function test_NobodyElseCanSignTheCloseAndNotOnTheRoad() public {
+        uint256 id = _listAndBuy();
+        bytes memory early = _sign(buyer, escrow.closeDigest(id, 3, 0, Condition.Perfect));
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.WrongStatus.selector, Status.Outbound));
+        escrow.settleWithSig(id, early);
+        for (uint256 i; i < 3; ++i) {
+            _hand(id, Condition.Perfect);
+        }
+        bytes memory forged = _closeSig(courier, id);
+        vm.expectRevert(abi.encodeWithSelector(CustodyEscrow.BadSignature.selector, buyer.addr));
+        escrow.settleWithSig(id, forged);
+    }
+
+    // --------------------------------------------------- an honest jury draw
+
+    /// @dev The attack: wait for the seed, then add fake jurors until the draw favours them.
+    function testFuzz_JurorsWhoJoinAfterADisputeCannotBeDrawn(bytes32 seed, uint8 extra) public {
+        vm.assume(seed != 0); // a zero hash means the block is too old
+        uint256 id = _deliver(Condition.Perfect);
+        _dispute(id, seller.addr);
+        vm.roll(block.number + 2);
+        vm.setBlockhash(block.number - 1, seed);
+        for (uint256 i; i < uint256(extra) % 20 + 1; ++i) {
+            address fake = address(uint160(0xFA4E0000 + i));
+            _fund(fake);
+            vm.prank(fake);
+            escrow.joinJury();
+        }
+        escrow.drawJury(id);
+        address[3] memory drawn = escrow.getDispute(id).jurors;
+        for (uint256 i; i < 3; ++i) {
+            _jurorWallet(drawn[i]); // reverts unless this is one of the five who were there before
+        }
+    }
+
+    function test_NobodyLeavesTheJuryWhileADrawIsDue() public {
+        uint256 id = _deliver(Condition.Perfect);
+        _dispute(id, seller.addr);
+        for (uint256 i; i < 5; ++i) {
+            vm.prank(jurorWallets[i].addr);
+            vm.expectRevert(JuryPool.DrawPending.selector);
+            escrow.leaveJury();
+        }
+        _draw(id);
+        address[3] memory drawn = escrow.getDispute(id).jurors;
+        for (uint256 i; i < 5; ++i) {
+            address a = jurorWallets[i].addr;
+            if (a == drawn[0] || a == drawn[1] || a == drawn[2]) continue;
+            vm.prank(a);
+            escrow.leaveJury();
+        }
+        assertEq(escrow.jurorCount(), 3);
+    }
+
+    function test_AnUndrawnDisputeStopsBlockingExitsOnceItExpires() public {
+        uint256 id = _deliver(Condition.Perfect);
+        _dispute(id, seller.addr);
+        vm.warp(block.timestamp + JURY_WINDOW + 1);
+        escrow.expireDispute(id);
+        vm.prank(jurorWallets[0].addr);
+        escrow.leaveJury();
+        assertEq(escrow.jurorCount(), 4);
+    }
+
+    function test_AStaleDrawTakesTheNewPoolSize() public {
+        uint256 id = _deliver(Condition.Perfect);
+        _dispute(id, seller.addr);
+        assertEq(escrow.getDispute(id).poolSize, 5);
+        address late = address(0xBEEF);
+        _fund(late);
+        vm.prank(late);
+        escrow.joinJury();
+        vm.roll(block.number + 300);
+        escrow.drawJury(id);
+        assertEq(escrow.getDispute(id).poolSize, 6);
+        _draw(id);
+        assertTrue(escrow.getDispute(id).jurors[0] != address(0));
+        vm.prank(late);
+        try escrow.leaveJury() {}
+        catch (bytes memory reason) {
+            assertEq(bytes4(reason), JuryPool.JurorBusy.selector); // drawn, so not free yet
+        }
+    }
+
     function test_StaleDrawBlockIsReplaced() public {
         uint256 id = _deliver(Condition.Perfect);
         _dispute(id, buyer.addr);

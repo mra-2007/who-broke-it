@@ -21,7 +21,7 @@ const goodDelivery = [
 ]
 const openedDelivery = [
   ...toTheDoor,
-  hand('The buyer and courier open it together and sign that it is fine. That proof pays the seller 90% now.', { opened: true }, 'Opened at the door, all fine'),
+  hand('The buyer and courier open it together and sign that it is fine. That proof pays the seller 90% now.', { opened: true }, 'Opened at the door, all fine', 'cup-door.jpg'),
 ]
 
 export const STORIES = [
@@ -31,7 +31,7 @@ export const STORIES = [
     blurb: 'A return comes back broken. Everyone would normally blame the buyer.',
     steps: [
       ...openedDelivery,
-      hand('The buyer changes their mind and sends it back, still perfect.', {}, 'Unused, returning'),
+      hand('The buyer changes their mind and sends it back, still perfect.', { opened: true }, 'Checked together, unused', 'cup-return.jpg'),
       hand('The courier drops it at the return desk. Still perfect.', {}, 'Return desk, no marks'),
       hand('The seller gets it back with a cracked saucer, and will not sign for "Perfect".',
         { condition: C.Damaged }, 'Box crushed, saucer cracked', 'cup-cracked.jpg'),

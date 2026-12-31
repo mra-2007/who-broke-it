@@ -121,7 +121,7 @@ export function Settle({ order, step, client, act, busy, expired }) {
     <>
       <h2>Close the order and pay everyone</h2>
       <p>{expired && order.status !== S.Outbound && order.status !== S.Returning ? 'The clock has run out, so anyone can close this order.' : text}</p>
-      <button className="go" disabled={Boolean(busy)} onClick={() => act('Paying everyone', () => client.settle(order.id, step?.by ?? owner))}>{busy ?? 'Close and pay'}</button>
+      <button className="go" disabled={Boolean(busy)} onClick={() => act('Paying everyone', () => (expired ? client.settle(order.id, step?.by ?? owner) : client.close(order, owner)))}>{busy ?? 'Close and pay'}</button>
     </>
   )
 }

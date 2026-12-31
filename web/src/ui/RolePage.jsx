@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { explainError } from '../chain/client.js'
 import { CONDITIONS, LEG_NAMES, NORMAL_WEIGHT, PARTY, PRICE_WEI, ROUTE, S, STATUS, partyName, rupees } from '../domain.js'
-import { JURY, acceptAll, acceptOffer, makeOffer, nextTask } from '../offers.js'
+import { JURY, acceptAll, acceptAndKeep, acceptOffer, makeOffer, nextTask } from '../offers.js'
+import { shareAfter } from '../risk.js'
 import { ROLES } from '../roles.js'
 import { Jury, Report, Settle } from './Desk.jsx'
 import { Count, ScanForm, ScanSummary, Signatures, useEvidence } from './parts.jsx'
@@ -259,13 +260,37 @@ function Answer({ order, client, chip, me, book, act, busy }) {
       <h2>The {them} signed this</h2>
       <ScanSummary scan={offer.scan} />
       <Signatures leg={leg} signed={[...signed, Boolean(busy)]} />
+      {ROUTE[leg][1] === me && me !== PARTY.Buyer && <Risk order={order} scan={offer.scan} me={me} />}
+      {me === PARTY.Courier && leg === 2 && offer.scan.opened && Number(offer.scan.condition) > order.condition && (
+        <p className="warn">Signing this means you accept all of the damage. If the box was sealed the whole time you had it, report it instead, and the jury can share the loss.</p>
+      )}
       <p className="say">{ROUTE[leg][1] === me ? 'Once you sign, the item is your responsibility.' : `Sign only if you agree with what the ${them} saw.`}</p>
       <div className="row">
         <button className="go" disabled={Boolean(busy)} onClick={() => act('Signing and tapping the chip', () => acceptOffer(client, { orderId: order.id, offer, party: me, chip }))}>{busy ?? 'I see the same, sign'}</button>
         <button disabled={Boolean(busy)} onClick={() => setDisagree(true)}>I see something else</button>
       </div>
+      {leg === 2 && me === PARTY.Buyer && offer.scan.opened && order.liabilityBps.every((b) => b === 0) && Number(offer.scan.condition) === order.condition && (
+        <div className="keep">
+          <p><b>Already sure?</b> You can sign and keep it in one step. The seller gets 100% now and everyone's deposit is free. <strong>You give up the 7 days to return it.</strong></p>
+          <button disabled={Boolean(busy)} onClick={() => act('Signing and paying everyone', () => acceptAndKeep(client, { orderId: order.id, offer, party: me, chip }, order.dispute.round))}>Sign, keep it, no returns</button>
+        </div>
+      )}
       <p>The item's chip signs too, so a copied label does not work. The chip is simulated in this demo.</p>
     </>
+  )
+}
+
+/** What a firm takes on by signing, from the same formula as the contract. */
+function Risk({ order, scan, me }) {
+  const share = shareAfter(order, scan, me)
+  const loss = (order.price * 6n) / 10n
+  return (
+    <div className="risk">
+      <b><Count value={Number((loss * BigInt(Math.round(share * 1e4))) / 10000n)} show={(n) => rupees(BigInt(n))} /></b>
+      <p>{scan.opened
+        ? 'is your risk for damage from before you. The box was opened, so you only answer for what happens next.'
+        : `of a ${rupees(loss)} loss would be yours if the cup turns out broken inside and nobody can say when. Open the box together before you sign, and it is ₹0.`}</p>
+    </div>
   )
 }
 
@@ -277,7 +302,7 @@ function Choose(props) {
       <h2>Your cup is here</h2>
       <p>You have until {new Date(props.order.deadline * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} to send it back. The rest of the seller's money stays locked until then.</p>
       <div className="row">
-        <button className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.settle(props.order.id, props.me))}>{props.busy ?? 'Keep it'}</button>
+        <button className="go" disabled={Boolean(props.busy)} onClick={() => props.act('Paying everyone', () => props.client.close(props.order, props.me))}>{props.busy ?? 'Keep it'}</button>
         <button disabled={Boolean(props.busy)} onClick={() => setBack(true)}>Send it back</button>
       </div>
     </>

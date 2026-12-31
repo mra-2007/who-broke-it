@@ -43,6 +43,10 @@ export function importEvidence(items) {
   return hashes
 }
 
+/** Every photo kept on this device, newest first. */
+export const keptPhotos = (limit = 40) =>
+  [...new Set(Object.values(load()).map((item) => item.photo).filter(Boolean))].reverse().slice(0, limit)
+
 /** Returns the local copy, with `matches` telling whether it still fits the on-chain hash. */
 export function readEvidence(hash) {
   const item = load()[hash]

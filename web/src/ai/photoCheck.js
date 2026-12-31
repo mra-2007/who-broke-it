@@ -1,4 +1,5 @@
 import { SIZE } from './compare.js'
+import { photoProblem, samePhoto, thumb } from './photo-rules.js'
 
 let worker
 let nextId = 0
@@ -40,6 +41,16 @@ async function pixels(url) {
   const rgb = new Float32Array(SIZE * SIZE * 3)
   for (let i = 0, j = 0; i < data.length; i += 4) { rgb[j++] = data[i]; rgb[j++] = data[i + 1]; rgb[j++] = data[i + 2] }
   return rgb
+}
+
+/** What is wrong with a new photo before anybody signs with it: 'dark', 'blurred', 'reused' or null. */
+export async function photoWarning(url, usedBefore = []) {
+  const mine = await pixels(url)
+  const problem = photoProblem(mine)
+  if (problem) return problem
+  const look = thumb(mine)
+  for (const used of usedBefore) if (samePhoto(look, thumb(await pixels(used)))) return 'reused'
+  return null
 }
 
 /** Compares two photos on this device. Nothing is uploaded. */

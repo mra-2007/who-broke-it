@@ -18,17 +18,19 @@
 
 **Can the seller take the early payment and run?** No. The seller's bond is larger than the price and stays locked until the order closes.
 
-**Can the claimant choose the jury?** No. The draw uses the hash of a block that comes after the claim. A block proposer has slight influence, so production should use a verifiable random function.
+**Can the claimant choose the jury?** No. The draw uses the hash of a block that comes after the claim, and only jurors who joined before the claim can be drawn. Our first version missed the second rule. Our own security review showed that somebody could wait for the hash, then add fake jurors until two were drawn. We fixed it, added the attack as a test, and deployed again. Fakes who joined before the claim are still possible, which is why a juror needs a bond. If nobody draws within 256 blocks, about 50 minutes, a new block is picked, so anyone may draw and the app does it at once. A block proposer has slight influence, so production should use a verifiable random function.
 
 **Why would jurors be honest?** They earn a fee only by agreeing with another drawn juror. That is not a full guarantee. Two bribed jurors out of three can pass a false verdict, and bigger juries for bigger orders are the next step.
 
 **What stops a buyer from never signing for a delivery?** The courier disputes, and the jury can complete the handover.
 
-**Who pays the gas?** Anyone can relay a handover, so the platform or a relayer can pay. Workers only sign.
+**Who pays the gas?** Anyone can relay a handover, so the platform or a relayer can pay. Workers only sign. That includes closing an order, which needs one signature from the person who has the item.
 
 **How is this different from "the last person to accept is liable"?** That rule charges a courier for something inside a sealed box that they could not have seen. We record what each person could see, use the seal and weight as clues, and split by track record when there are none.
 
 **What does the AI do, and why trust it?** It compares two photos and marks what changed. You do not have to trust it: the model is public and named by its hash, the report is fixed on the chain, and anyone with the photos can run it again. It never moves money.
+
+**Can the AI and the contract disagree about who is a suspect?** Yes. The detective reads photos, and the contract trusts only signed scans. If a photo clears somebody whom the contract still counts, the jury can see it and name the person responsible.
 
 **How accurate is the AI?** We tested it on one sample photo with drawn damage, so we do not claim an accuracy figure. It is good at "this is a different item" and weaker on small cracks.
 

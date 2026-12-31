@@ -39,7 +39,7 @@ export function Item({ client, tag, open }) {
         <dl>
           <dt>Chip</dt><dd><code className="full">{tag}</code></dd>
           <dt>First registered by</dt><dd><code className="full">{item.origin}</code></dd>
-          <dt>Owner now</dt><dd><code className="full">{item.owner}</code></dd>
+          <dt>Owner now</dt><dd>{item.owner === item.origin ? 'The first seller' : 'A buyer'}. We do not show the address here, but it can still be read on the chain.</dd>
           <dt>Worst recorded condition</dt><dd>{CONDITIONS[item.condition].name}</dd>
           <dt>Times sold</dt><dd>{item.timesSold}</dd>
         </dl>

@@ -48,11 +48,11 @@ struct Order {
     uint40 listedBlock; // lets a client find this order's events without an indexer
     address courier;
     address tag; // address of the key inside the item's NFC chip
-    uint16[4] liabilityBps; // share of the price each party has caused in damage
-    uint8[4] feeHits; // jury fees this party has already repaid from its bond
     uint8 suspects; // bitmask: everyone who held the item since someone last looked inside
     Party clue; // whose hands it was in when the seal broke or the weight changed, or None
     uint32 weightGrams; // reference weight since the box was last opened
+    uint16[4] liabilityBps; // share of the price each party has caused in damage
+    uint8[4] feeHits; // jury fees this party has already repaid from its bond
 }
 
 struct Dispute {
@@ -63,6 +63,7 @@ struct Dispute {
     uint8 claimedBy; // bitmask: each party can open one dispute per order
     Status resumeStatus;
     uint40 remaining; // seconds left on the frozen clock
+    uint40 poolSize; // jurors who had joined by the time the draw block was fixed
     address[3] jurors;
 }
 

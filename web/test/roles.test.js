@@ -4,7 +4,8 @@ import { Wallet, ZeroHash, parseEther } from 'ethers'
 import { Client } from '../src/chain/client.js'
 import { sandboxProvider } from '../src/chain/network.js'
 import { NORMAL_WEIGHT, PARTY as P, S } from '../src/domain.js'
-import { JURY, acceptAll, acceptOffer, createOffers, makeOffer, nextTask } from '../src/offers.js'
+import { JURY, acceptAll, acceptAndKeep, acceptOffer, createOffers, makeOffer, nextTask } from '../src/offers.js'
+import { shareAfter } from '../src/risk.js'
 import { TRICKS, setTheScene, tryTrick } from '../src/cheat.js'
 
 const BOX = { condition: 0, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, evidence: ZeroHash }
@@ -102,4 +103,30 @@ test('a van full of parcels is signed in one transaction, and a bad one does not
   console.log('gas per parcel in the van', Number(gasUsed) / 4)
   const { history } = await c.loadCase(items[0].orderId)
   assert.equal((await c.orderCost(history)).transactions, 3)
+})
+
+test('the buyer keeps the item in one step, and an old signature closes nothing', async () => {
+  const c = await start()
+  const { orderId } = await c.openOrder('k')
+  const chip = c.makeChip('k')
+  for (const leg of [0, 1]) await c.handover({ orderId, leg, scan: BOX, chip })
+  const scan = { ...BOX, opened: true }
+  const early = await c.signClose({ orderId, nextLeg: 2, round: 0, condition: 0 }, P.Buyer)
+  await assert.rejects(c.send(c.roles[P.Seller], 'settleWithSig', [orderId, early]))
+  const offer = await makeOffer(c, { orderId, leg: 2, scan, party: P.Courier })
+  const { events } = await acceptAndKeep(c, { orderId, offer, party: P.Buyer, chip }, 0)
+  assert.ok(events.some((e) => e.name === 'HandedOver'))
+  assert.equal((await c.loadCase(orderId)).status, S.Settled)
+})
+
+test('the risk shown before signing is the share the contract takes', async () => {
+  const c = await start()
+  const { orderId } = await c.openOrder('r')
+  const chip = c.makeChip('r')
+  const look = () => c.loadCase(orderId)
+  await c.handover({ orderId, leg: 0, scan: BOX, chip })
+  const shown = shareAfter(await look(), BOX, P.Courier)
+  await c.handover({ orderId, leg: 1, scan: BOX, chip })
+  assert.ok(Math.abs(shown - Number((await c.reader.unknownShares(orderId))[P.Courier]) / 1e4) < 2e-4, String(shown))
+  assert.equal(shareAfter(await look(), { ...BOX, opened: true }, P.Courier), 0)
 })

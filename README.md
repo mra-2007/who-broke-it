@@ -7,8 +7,7 @@ Track 3, Returns and Disputes.
 | | |
 |---|---|
 | Live app | https://mra-2007.github.io/who-broke-it/ |
-| Contract (Sepolia) | [`0xC73087c608c822596de9783A4Aa7798Be653D1AF`](https://sepolia.etherscan.io/address/0xC73087c608c822596de9783A4Aa7798Be653D1AF) |
-| Deployment transaction | [`0xedb87393…0e4f1a`](https://sepolia.etherscan.io/tx/0xedb873932a4a76f1189a077cf2837b8ead05ab41004bcec8bd42811f130e4f1a) |
+| Contract (Sepolia) | _the final version is about to be deployed_ |
 | Demo video | _added before submission_ |
 
 Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. The **Try to cheat** page sends six attacks to the real contract, which refuses them all.
@@ -39,12 +38,20 @@ In both cases, the company that decides also runs the warehouse, picks the couri
 
 4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends.
 
-### The AI photo check
+If the buyer is already sure at the door, one more signature closes the order: the seller gets 100% and every deposit is free. The app offers this as an extra choice, never the default, and says that it gives up the return window.
 
-When a dispute has a photo, a small vision model compares it with the photo from an earlier handover. It lines the two up, says whether it looks like a different item, and marks the areas that changed.
+5. Every firm sees its risk before it signs. For a sealed box the app shows the exact amount it would pay if the inside is broken and nobody can say when. Opening the box together takes that to zero.
+
+### The AI, from the first photo to the last
+
+A small vision model lines up two photos, says whether they show a different item, and marks the areas that changed. It works at three moments:
+
+- **Before anyone signs.** Blurred, dark and reused photos get a warning. If the photo shows a change but the scan says nothing changed, both sides see that too.
+- **When something is wrong.** The new photo is compared with the last one from an earlier handover.
+- **Afterwards, as a detective.** It walks through every photo of the order, finds the first one that changed, and names who had the item in between.
 
 - **It runs on the user's own device.** There is no server, API key or fee per check, and photos are never uploaded.
-- **Anyone can check it.** The report names the exact model by its hash, and the report's own hash goes on the chain with the claim. **Save case file** moves the photos to a juror's device, where every item is checked against its fingerprint on the chain and the same model can be run again.
+- **Anyone can check it.** The report names the exact model by its hash, and the report's own hash goes on the chain with the claim. **Save case file** moves the photos to a juror's device in a file locked with a passphrase. There, every item is checked against its fingerprint on the chain, and the same model can be run again.
 - **It never decides who pays.** It is evidence for the jurors.
 
 It marks areas that changed. It is not a trained damage detector, and it can miss small cracks. The sample photos in the app have their damage drawn on.
@@ -91,7 +98,7 @@ Needs Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
 npm install
-npm run test:contracts   # 42 Foundry tests, two of them fuzz tests
+npm run test:contracts   # 55 Foundry tests, three of them fuzz tests
 npm run test:web         # the app's client on the in-page chain, and the AI photo check
 npm run dev              # open the printed address
 ```

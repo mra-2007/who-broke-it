@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Wallet, formatEther, isAddress, isHexString, parseEther, toQuantity } from 'ethers'
-import { Client, explainError } from '../chain/client.js'
+import { CODE, Client, explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
 
 const FAUCETS = [
@@ -34,7 +34,8 @@ export function Setup({ client, store, reconnect, done }) {
   const [busy, setBusy] = useState(null)
   const [message, setMessage] = useState(null)
   const wallet = key ? new Wallet(key, client.provider) : null
-  const address = deployment?.address ?? client.address
+  const old = deployment?.address && deployment.code !== CODE
+  const address = old ? client.address : deployment?.address ?? client.address
 
   const readBalance = useCallback(async () => {
     if (key) setBalance(await client.provider.getBalance(new Wallet(key).address))
@@ -85,7 +86,7 @@ export function Setup({ client, store, reconnect, done }) {
   const useExisting = () => {
     const a = prompt('Paste the contract address')?.trim()
     if (!a) return
-    if (isAddress(a)) saveDeployment({ address: a })
+    if (isAddress(a)) saveDeployment({ address: a, code: CODE })
     else setMessage('That is not a valid address.')
   }
 
@@ -128,13 +129,16 @@ export function Setup({ client, store, reconnect, done }) {
                 <button onClick={verify} disabled={Boolean(busy)}>Publish the source code</button>
                 <button className="plain" onClick={useExisting}>Use a different contract</button>
               </div>
-              {deployment?.txHash && <><p>For the README and <code>web/public/deployment.json</code>:</p><pre>{JSON.stringify(deployment, null, 2)}</pre></>}
+              {deployment?.txHash && !old && <><p>For the README and <code>web/public/deployment.json</code>:</p><pre>{JSON.stringify(deployment, null, 2)}</pre></>}
             </>
           ) : (
+            <>
+            {old && <p><b>There is a newer version of the contract.</b> It fixes how the jury is drawn. Deploy it once more. Your test account and its ETH stay the same.</p>}
             <div className="row">
               <button className="go" onClick={deploy} disabled={!balance || Boolean(busy)}>Deploy the contract</button>
               <button className="plain" onClick={useExisting}>I already have one</button>
             </div>
+            </>
           )}
         </li>
       </ol>

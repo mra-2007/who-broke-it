@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
-import { readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
+import { photoWarning } from '../ai/photoCheck.js'
+import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { CONDITIONS, PARTIES, ROUTE, partyName, seen } from '../domain.js'
-import { PhotoCheck } from './PhotoCheck.jsx'
+import { FINDINGS, PhotoCheck } from './PhotoCheck.jsx'
 
 const SAMPLES = [['cup.jpg', 'good cup'], ['cup-cracked.jpg', 'cracked saucer'], ['brick.jpg', 'brick']]
+const WARNINGS = {
+  dark: 'This photo is too dark to prove anything. Take it again before you sign.',
+  blurred: 'This photo looks blurred. Take it again before you sign.',
+  reused: 'This is the same picture as one used before. Take a new photo of this item.',
+}
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** A number that runs to its new value. `show` turns it into text. */
@@ -48,6 +54,7 @@ export function ScanSummary({ scan }) {
         <strong data-c={Number(scan.condition)}>{seen(scan)}</strong>
         <p>{scan.opened ? 'Box was opened and checked' : 'Box stayed closed'}, seal {scan.sealIntact ? 'whole' : 'broken'}, {scan.weightGrams} g</p>
         {proof?.note && <p>“{proof.note}”</p>}
+        {proof?.check && <p>AI photo check: {FINDINGS[proof.check.report.finding][0].toLowerCase()}.</p>}
       </div>
     </div>
   )
@@ -68,6 +75,9 @@ export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
       <Evidence evidence={evidence} />
       {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
         <p className="payday" data-opened={scan.opened}><b>{scan.opened ? '90%' : '50%'}</b> {scan.opened ? 'goes to the seller now, because you both looked inside.' : 'goes to the seller now. Open the box together and it is 90%.'}</p>
+      )}
+      {scan.condition === order.condition && ['changed', 'different'].includes(evidence.report?.finding) && (
+        <p className="warn" role="alert">The AI sees {evidence.report.finding === 'changed' ? 'marks that were' : 'an item that was'} not in the earlier photo, but this scan says nothing changed. Look again before you sign.</p>
       )}
       {scan.condition > order.condition && <p className="warn">Signing this makes the {giver} liable, because the item got worse while they had it.</p>}
     </>
@@ -90,11 +100,15 @@ export function useEvidence(order, step) {
   const [photo, setPhoto] = useState('')
   const [report, setReport] = useState(undefined)
   const [failed, setFailed] = useState(false)
+  const [warning, setWarning] = useState(null)
   const [earlier] = useState(() => earlierPhoto(order))
-  const read = async (blob) => {
+  const read = async (blob, sample = false) => {
     try {
-      setPhoto(await shrinkPhoto(blob))
+      const next = await shrinkPhoto(blob)
+      setPhoto(next)
       setFailed(false)
+      setWarning(null)
+      setWarning(await photoWarning(next, sample ? [] : keptPhotos())) // samples are reused on purpose
     } catch {
       setFailed(true)
     }
@@ -103,10 +117,10 @@ export function useEvidence(order, step) {
   useEffect(() => {
     if (sample) useSample(sample)
   }, [sample]) // eslint-disable-line
-  const useSample = (name) => fetch(`./samples/${name}`).then((r) => r.blob()).then(read).catch(() => setFailed(true))
+  const useSample = (name) => fetch(`./samples/${name}`).then((r) => r.blob()).then((blob) => read(blob, true)).catch(() => setFailed(true))
   const comparing = Boolean(photo && earlier)
   return {
-    note, setNote, photo, read, failed, sample, useSample, earlier, comparing, setReport,
+    note, setNote, photo, read, failed, sample, useSample, warning, report, earlier, comparing, setReport,
     pending: Boolean(sample && !photo && !failed) || (comparing && report === undefined),
     save: (prefix = '') =>
       saveEvidence({ note: [prefix, note].filter(Boolean).join(': '), photo, check: comparing && report ? { before: earlier.hash, report } : null }),
@@ -122,6 +136,7 @@ export function Evidence({ evidence: e }) {
       {!e.sample && !e.photo && (
         <p className="samples">No photo at hand? Use a sample: {SAMPLES.map(([file, name]) => <button key={file} type="button" className="plain" onClick={() => e.useSample(file)}>{name}</button>)}</p>
       )}
+      {e.warning && <p className="warn" role="alert">{WARNINGS[e.warning]}</p>}
       {e.failed && <p>That photo could not be read.</p>}
       <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
     </div>

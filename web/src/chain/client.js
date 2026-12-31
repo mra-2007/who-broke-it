@@ -5,11 +5,13 @@ import funderArtifact from '../generated/CastFunder.json' with { type: 'json' }
 import batchArtifact from '../generated/Batch.json' with { type: 'json' }
 import { MULTICALL } from './network.js'
 import {
-  HANDOVER_TYPES, JUROR_BOND_WEI, JURY_WINDOW, LEG_TIMEOUT, PARTIES, PARTY, PRICE_WEI, REGISTER_TYPES, RETURN_WINDOW, ROUTE,
+  CLOSE_TYPES, HANDOVER_TYPES, JUROR_BOND_WEI, JURY_WINDOW, LEG_TIMEOUT, PARTIES, PARTY, PRICE_WEI, REGISTER_TYPES, RETURN_WINDOW, ROUTE,
   VERDICT_TYPES,
 } from '../domain.js'
 
 export const escrowInterface = new Interface(escrowArtifact.abi)
+/** Names the contract version this app was built for. A deployment of another version is not used. */
+export const CODE = hashText(escrowArtifact.bytecode).slice(0, 18)
 const ROLES = ['seller', 'warehouse', 'courier', 'buyer']
 export const JUROR_NAMES = ['Asha', 'Bilal', 'Chitra', 'Dev', 'Esther']
 const GAS_PRICE_FLOOR = 50_000_000n // 0.05 gwei, so that a jump in a tiny testnet fee does not stop an order
@@ -75,7 +77,7 @@ export class Client {
     const factory = new ContractFactory(escrowArtifact.abi, escrowArtifact.bytecode, wallet)
     const contract = await factory.deploy(JUROR_BOND_WEI, JURY_WINDOW)
     const receipt = await contract.deploymentTransaction().wait()
-    return { address: await contract.getAddress(), txHash: receipt.hash, block: receipt.blockNumber }
+    return { address: await contract.getAddress(), txHash: receipt.hash, block: receipt.blockNumber, code: CODE }
   }
 
   /**
@@ -205,17 +207,40 @@ export class Client {
     return this.submitHandover({ orderId, scan, sigs })
   }
 
+  /** Several calls to the escrow in one transaction. */
+  async batch(calls, allowFailure) {
+    const tx = await this.transact(this.roles[PARTY.Seller], new Contract(MULTICALL, batchArtifact.abi), 'aggregate3', [
+      calls.map(([method, args]) => ({
+        target: this.address, allowFailure, callData: escrowInterface.encodeFunctionData(method, args),
+      })),
+    ])
+    return { ...tx, events: tx.receipt.logs.map((l) => escrowInterface.parseLog(l)).filter(Boolean) }
+  }
+
   /**
    * Many handovers in one transaction, for a van full of parcels. One bad signature stops only its
    * own parcel. Returns the ids of the orders that were recorded.
    */
   async submitBatch(items) {
-    const calls = items.map(({ orderId, scan, sigs }) => ({
-      target: this.address, allowFailure: true, callData: escrowInterface.encodeFunctionData('handover', [orderId, scan, sigs]),
-    }))
-    const tx = await this.transact(this.roles[PARTY.Seller], new Contract(MULTICALL, batchArtifact.abi), 'aggregate3', [calls])
-    const recorded = tx.receipt.logs.map((l) => escrowInterface.parseLog(l)).filter((e) => e?.name === 'HandedOver')
-    return { ...tx, recorded: recorded.map((e) => Number(e.args.orderId)) }
+    const tx = await this.batch(items.map(({ orderId, scan, sigs }) => ['handover', [orderId, scan, sigs]]), true)
+    return { ...tx, recorded: tx.events.filter((e) => e.name === 'HandedOver').map((e) => Number(e.args.orderId)) }
+  }
+
+  /** The buyer's or the seller's signature that the order may be closed at exactly this step. */
+  signClose({ orderId, nextLeg, round, condition }, party) {
+    return this.roles[party].signTypedData(this.domain(), CLOSE_TYPES, { orderId, nextLeg, round, condition })
+  }
+
+  /** Closes an order for the person who has the item. They only sign, and the seller's account relays it. */
+  async close({ id, nextLeg, condition, dispute }, party) {
+    const sig = await this.signClose({ orderId: id, nextLeg, round: dispute.round, condition }, party)
+    return this.send(this.roles[PARTY.Seller], 'settleWithSig', [id, sig])
+  }
+
+  /** Records the delivery and closes the order in one transaction. Either both happen, or neither. */
+  async deliverAndClose({ orderId, scan, sigs }, round) {
+    const sig = await this.signClose({ orderId, nextLeg: 3, round, condition: scan.condition }, PARTY.Buyer)
+    return this.batch([['handover', [orderId, scan, sigs]], ['settleWithSig', [orderId, sig]]], false)
   }
 
   async dispute({ orderId, by, evidence }) {
@@ -395,6 +420,7 @@ export function explainError(error) {
     AlreadyClaimed: 'This party has already used its one dispute on this order.',
     BadVerdict: 'The jury cannot give this verdict here.',
     NotEnoughJurors: 'There are not enough independent jurors in the pool.',
+    DrawPending: 'A jury draw is due first. Anyone can make it, then you can leave.',
     NotAllowed: 'This account has no right to do that.',
     NotJuror: 'Only a juror who was drawn for this order can sign the verdict.',
     NoQuorum: 'One juror is not enough. At least two of the three must sign.',

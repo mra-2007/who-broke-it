@@ -15,6 +15,8 @@ abstract contract JuryPool is Vault {
     address[] internal _pool;
     mapping(address => uint256) internal _seat; // index in _pool plus one
     mapping(address => uint256) public openCases;
+    /// @dev Disputes still waiting for their draw, plus one so that the slot never goes back to zero.
+    uint256 internal _waitingDraws = 1;
 
     event JurorJoined(address indexed juror);
     event JurorLeft(address indexed juror);
@@ -22,6 +24,7 @@ abstract contract JuryPool is Vault {
     error AlreadyJuror();
     error NotJuror();
     error JurorBusy();
+    error DrawPending();
     error NotEnoughJurors();
 
     constructor(uint256 jurorBond_) {
@@ -36,10 +39,13 @@ abstract contract JuryPool is Vault {
         emit JurorJoined(msg.sender);
     }
 
+    /// @dev Leaving moves the last juror into the empty seat, so it must wait while a draw is due.
+    ///      Anyone can make that draw, so a juror can always clear the way.
     function leaveJury() external {
         uint256 seat = _seat[msg.sender];
         if (seat == 0) revert NotJuror();
         if (openCases[msg.sender] != 0) revert JurorBusy();
+        if (_waitingDraws != 1) revert DrawPending();
         address last = _pool[_pool.length - 1];
         _pool[seat - 1] = last;
         _seat[last] = seat;
@@ -57,10 +63,22 @@ abstract contract JuryPool is Vault {
         return _seat[account] != 0;
     }
 
+    /// @dev Fixes who can be drawn before the seed exists. Later jurors sit behind this limit, and
+    ///      nobody can leave until the draw. Otherwise somebody who has seen the seed could add or
+    ///      remove fake jurors until the draw favours them.
+    function _awaitDraw() internal returns (uint40 size) {
+        ++_waitingDraws;
+        return uint40(_pool.length);
+    }
+
+    function _endWait() internal {
+        --_waitingDraws;
+    }
+
+    /// @param n the pool size fixed by `_awaitDraw`
     /// @dev Each seat gets its own random start, then steps forward past anyone excluded.
     ///      At most 4 parties and 2 earlier picks can be skipped, so gas is bounded.
-    function _draw(bytes32 seed, address[4] memory excluded) internal returns (address[3] memory picked) {
-        uint256 n = _pool.length;
+    function _draw(bytes32 seed, address[4] memory excluded, uint256 n) internal returns (address[3] memory picked) {
         for (uint256 s; s < JURY_SIZE; ++s) {
             uint256 start = n == 0 ? 0 : uint256(keccak256(abi.encode(seed, s))) % n;
             uint256 tries;

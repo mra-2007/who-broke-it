@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { checkPhotos } from '../ai/photoCheck.js'
 import { agrees } from '../ai/inspect-rules.js'
 
-const FINDINGS = {
+export const FINDINGS = {
   different: ['Looks like a different item', true],
   changed: ['The same item, with marks that were not there before', true],
   same: ['The same item, no clear change', false],

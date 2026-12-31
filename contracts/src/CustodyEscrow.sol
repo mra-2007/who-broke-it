@@ -41,6 +41,8 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
     bytes32 public constant HANDOVER_TYPEHASH = keccak256(
         "Handover(uint256 orderId,uint8 leg,uint8 condition,bool sealIntact,bool opened,uint32 weightGrams,bytes32 evidence)"
     );
+    bytes32 public constant CLOSE_TYPEHASH =
+        keccak256("Close(uint256 orderId,uint8 nextLeg,uint8 round,uint8 condition)");
     bytes32 public constant VERDICT_TYPEHASH = keccak256(
         "Verdict(uint256 orderId,uint8 round,uint8 liable,uint8 condition,bool completeHandover,bytes32 reason)"
     );
@@ -206,6 +208,21 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
         _payOut(orderId, o, s == Status.Delivered);
     }
 
+    /// @notice Close an order with a signature from the person who has the item: the buyer after
+    ///         delivery, or the seller after a return. Anyone may submit it, so neither needs gas.
+    ///         Sent together with an opened delivery, it pays the seller in full at the door.
+    /// @dev The signature covers the step, the dispute round and the condition, so a later handover,
+    ///      a report or new damage cancels it.
+    function settleWithSig(uint256 orderId, bytes calldata sig) external {
+        Order storage o = _orders[orderId];
+        Status s = o.status;
+        if (s != Status.Delivered && s != Status.Returned) revert WrongStatus(s);
+        bool buyerKeeps = s == Status.Delivered;
+        bytes32 digest = closeDigest(orderId, o.nextLeg, _disputes[orderId].round, o.condition);
+        _checkSig(buyerKeeps ? o.buyer : o.seller, digest, sig);
+        _payOut(orderId, o, buyerKeeps);
+    }
+
     // ------------------------------------------------------------- disputes
 
     /// @notice Claim there is damage the signed record misses, or that someone refuses to sign.
@@ -232,13 +249,15 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
         d.remaining = o.deadline - uint40(block.timestamp);
         d.juryDeadline = uint40(block.timestamp) + juryWindow;
         d.drawBlock = uint40(block.number) + 1;
+        d.poolSize = _awaitDraw();
         delete d.jurors;
         o.status = Status.Disputed;
         emit DisputeOpened(orderId, d.round, msg.sender, evidence);
     }
 
     /// @notice Draw three jurors. The seed is the hash of a block that did not exist when the
-    ///         dispute was opened, so the claimant cannot shop for a friendly jury.
+    ///         dispute was opened, and only jurors from before that moment can be drawn, so nobody can
+    ///         shop for a friendly jury or add fake jurors once the seed is known.
     function drawJury(uint256 orderId) external {
         Order storage o = _orders[orderId];
         _requireStatus(o, Status.Disputed);
@@ -249,10 +268,12 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
         if (blockSeed == bytes32(0)) {
             // Older than 256 blocks, so the hash is gone. Pick a new future block.
             d.drawBlock = uint40(block.number) + 1;
+            d.poolSize = uint40(_pool.length);
             return;
         }
         address[4] memory parties = [o.seller, o.warehouse, o.courier, o.buyer];
-        d.jurors = _draw(keccak256(abi.encode(blockSeed, orderId, d.round)), parties);
+        d.jurors = _draw(keccak256(abi.encode(blockSeed, orderId, d.round)), parties, d.poolSize);
+        _endWait();
         emit JuryDrawn(orderId, d.round, d.jurors);
     }
 
@@ -286,7 +307,12 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
             _repayFee(o, d.claimant, loser);
         }
         _resume(o, d);
-        if (v.completeHandover) _moveOn(orderId, o, false);
+        if (v.completeHandover) {
+            // Whoever refused has the item from here on, so they are answerable for what is inside.
+            (, Party receiver) = route(o.nextLeg);
+            o.suspects |= uint8(1 << uint8(receiver));
+            _moveOn(orderId, o, false);
+        }
         emit DisputeResolved(orderId, d.round, v);
     }
 
@@ -296,6 +322,7 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
         _requireStatus(o, Status.Disputed);
         Dispute storage d = _disputes[orderId];
         if (block.timestamp <= d.juryDeadline) revert TooEarly();
+        if (d.jurors[0] == address(0)) _endWait();
         _credit(d.claimant, juryFee(o.price));
         _resume(o, d);
         emit DisputeExpired(orderId, d.round);
@@ -384,6 +411,14 @@ contract CustodyEscrow is JuryPool, ItemRegistry, TrackRecord, EIP712 {
             shares[i] = uint16(i == last ? BPS - given : BPS * risk[i] / sum);
             given += shares[i];
         }
+    }
+
+    function closeDigest(uint256 orderId, uint8 nextLeg, uint8 round, Condition condition)
+        public
+        view
+        returns (bytes32)
+    {
+        return _hashTypedDataV4(keccak256(abi.encode(CLOSE_TYPEHASH, orderId, nextLeg, round, condition)));
     }
 
     function verdictDigest(uint256 orderId, uint8 round, Verdict calldata v) public view returns (bytes32) {

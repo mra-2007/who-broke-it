@@ -1,3 +1,4 @@
 cup.jpg: photo by Rachel Michetti, courtesy of Pikolo Espresso Bar, CC0, cropped.
 cup-cracked.jpg: the same photo turned, darkened and cropped, with a crack DRAWN ON for the demo.
 brick.jpg: from CC0Textures (Bricks25), CC0.
+cup-door.jpg, cup-return.jpg: the first photo moved, turned and relit by us, to imitate taking it again.

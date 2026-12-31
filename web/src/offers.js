@@ -36,6 +36,11 @@ export async function acceptOffer(client, item) {
   return client.submitHandover(await countersign(client, item))
 }
 
+/** The buyer accepts an opened delivery and keeps the item, so the seller is paid in full at once. */
+export async function acceptAndKeep(client, item, round) {
+  return client.deliverAndClose(await countersign(client, item), round)
+}
+
 /** Accepts many offers in one transaction. */
 export async function acceptAll(client, items) {
   await readyBonds(client, items)

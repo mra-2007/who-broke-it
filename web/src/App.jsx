@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wallet, isAddress, parseEther } from 'ethers'
-import { Client, explainError } from './chain/client.js'
+import { CODE, Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
 import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
 import { saveEvidence } from './chain/evidence.js'
@@ -71,8 +71,8 @@ async function startLive() {
   const provider = await sepoliaProvider()
   const published = await fetch('./deployment.json').then((r) => r.json()).catch(() => ({}))
   const own = store.get('deployment')
-  const deployment = own?.address ? own : published
-  return new Client({ provider, address: deployment.address, operatorKey: store.get('operator') })
+  const deployment = [own, published].find((d) => d?.address && d.code === CODE)
+  return new Client({ provider, address: deployment?.address ?? null, operatorKey: store.get('operator') })
 }
 
 /** Gives the courier one earlier damaged parcel, so that track records differ in the story. */

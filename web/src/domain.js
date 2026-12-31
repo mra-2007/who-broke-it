@@ -36,6 +36,14 @@ export const HANDOVER_TYPES = {
   ],
 }
 export const REGISTER_TYPES = { Register: [{ name: 'owner', type: 'address' }] }
+export const CLOSE_TYPES = {
+  Close: [
+    { name: 'orderId', type: 'uint256' },
+    { name: 'nextLeg', type: 'uint8' },
+    { name: 'round', type: 'uint8' },
+    { name: 'condition', type: 'uint8' },
+  ],
+}
 export const VERDICT_TYPES = {
   Verdict: [
     { name: 'orderId', type: 'uint256' },
