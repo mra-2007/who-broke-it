@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { photoWarning } from '../ai/photoCheck.js'
+import { photoWarning, readCode } from '../ai/photoCheck.js'
 import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { CONDITIONS, PARTIES, ROUTE, partyName, rupees, seen } from '../domain.js'
+import { checkCode, codeText, drawCode, plainSerial } from '../liveCode.js'
 import { shareAfter } from '../risk.js'
+import { QrCode } from './Item.jsx'
 import { Scribble, Tick } from './motion.jsx'
 import { FINDINGS, PhotoCheck } from './PhotoCheck.jsx'
 
@@ -80,7 +82,7 @@ export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
         <label><input type="checkbox" checked={scan.opened} onChange={(e) => set({ opened: e.target.checked })} /> Box was opened and checked</label>
         <label>Weight in grams <input type="number" min="1" max="100000" value={scan.weightGrams} onChange={(e) => set({ weightGrams: Math.max(0, Math.min(100000, Math.round(Number(e.target.value)))) })} /></label>
       </div>
-      <Evidence evidence={evidence} />
+      <Evidence evidence={evidence} inside={leg === 0 || scan.opened} />
       {leg === 2 && scan.condition === order.condition && order.liabilityBps.every((b) => b === 0) && (
         <Payday order={order} opened={scan.opened} />
       )}
@@ -102,17 +104,37 @@ function earlierPhoto(order) {
   return null
 }
 
+/** The serial number written down first, which is the one that was packed. */
+function packedSerial(order) {
+  for (const e of order.history) {
+    const serial = e.name === 'HandedOver' && readEvidence(e.args.scan.evidence)?.serial
+    if (serial) return serial
+  }
+  return null
+}
+
 /** Note, photo and AI check of one step. `save` returns the hash that goes on the chain. */
-export function useEvidence(order, step) {
+export function useEvidence(order, step, client) {
   const [note, setNote] = useState(step?.note ?? '')
   const [photo, setPhoto] = useState('')
   const [report, setReport] = useState(undefined)
   const [failed, setFailed] = useState(false)
   const [warning, setWarning] = useState(null)
   const [earlier] = useState(() => earlierPhoto(order))
-  const read = async (blob, sample = false) => {
+  const [serial, setSerial] = useState(step?.serial ?? '')
+  const [packed] = useState(() => packedSerial(order))
+  const [live, setLive] = useState(null) // what the live code in the photo says, once it was looked for
+  const leg = order.nextLeg
+  const read = async (blob, sample = false, lookForCode = !sample) => {
     try {
-      const next = await shrinkPhoto(blob)
+      let next = await shrinkPhoto(blob), found = null
+      if (lookForCode) {
+        const large = await shrinkPhoto(blob, 960)
+        const code = await readCode(large).catch(() => null)
+        if (code) next = large
+        found = { simulated: sample, text: code?.text, ...(await checkCode(client.provider, { text: code?.text, address: client.address, orderId: order.id, leg, now: order.now })) }
+      }
+      setLive(found)
       setPhoto(next)
       setFailed(false)
       setWarning(null)
@@ -126,16 +148,19 @@ export function useEvidence(order, step) {
     if (sample) useSample(sample)
   }, [sample]) // eslint-disable-line
   const useSample = (name) => fetch(`./samples/${name}`).then((r) => r.blob()).then((blob) => read(blob, true)).catch(() => setFailed(true))
+  /** Puts a live code into the sample photo, for people who have no second phone at hand. */
+  const simulate = async (text) => read(await sampleWithCode(`./samples/${sample ?? 'cup.jpg'}`, text), true, true)
   const comparing = Boolean(photo && earlier)
   return {
-    note, setNote, photo, read, failed, sample, useSample, warning, report, earlier, comparing, setReport,
+    note, setNote, photo, read, failed, sample, useSample, simulate, live, client, orderId: order.id, leg, serial, setSerial, packed, warning, report, earlier, comparing, setReport,
     pending: Boolean(sample && !photo && !failed) || (comparing && report === undefined),
     save: (prefix = '') =>
-      saveEvidence({ note: [prefix, note].filter(Boolean).join(': '), photo, check: comparing && report ? { before: earlier.hash, report } : null }),
+      saveEvidence({ note: [prefix, note].filter(Boolean).join(': '), photo, check: comparing && report ? { before: earlier.hash, report } : null, live: live?.time ? live.text : '', serial: plainSerial(serial) }),
   }
 }
 
-export function Evidence({ evidence: e }) {
+export function Evidence({ evidence: e, inside = true }) {
+  const typed = plainSerial(e.serial)
   return (
     <div className="evidence">
       <label>Note<input value={e.note} onChange={(ev) => e.setNote(ev.target.value)} /></label>
@@ -146,7 +171,12 @@ export function Evidence({ evidence: e }) {
       )}
       {e.warning && <p className="warn" role="alert">{WARNINGS[e.warning]}</p>}
       {e.failed && <p>That photo could not be read.</p>}
-      <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
+      <LiveCode evidence={e} />
+      {inside && <label>{e.packed ? 'Serial number you see now' : 'Serial number or IMEI, if it has one'}<input value={e.serial} autoComplete="off" spellCheck="false" onChange={(ev) => e.setSerial(ev.target.value)} /></label>}
+      {inside && e.packed && typed && (typed === e.packed
+        ? <p className="match" role="status"><b>Same serial number</b> as the item that was packed.</p>
+        : <p className="warn" role="alert">This is not the item that was packed. Its serial number ended in {e.packed.slice(-4)}, and this one ends in {typed.slice(-4)}. It may be a fake or another seller's unit.</p>)}
+      <p>{e.photo && e.sample ? 'This is a sample photo. ' : ''}Photos, notes, serial numbers and the AI report stay on this device. Only a fingerprint goes on the chain.</p>
     </div>
   )
 }
@@ -181,4 +211,90 @@ export function Risk({ order, scan, me }) {
         : `of a ${rupees(loss)} loss would be yours if the cup turns out broken inside and nobody can say when. Open the box together before you sign, and it is ₹0.`}</p>
     </div>
   )
+}
+
+const CODE_PROBLEMS = {
+  none: 'No live code could be read in this photo, so its time is not proven. Hold the code flat and closer, and try again. You can also carry on without it.',
+  other: 'The code in this photo belongs to another order or step, so the time is not proven.',
+  fake: 'The code in this photo does not match the chain, so the time is not proven.',
+  old: 'The code in this photo is more than 30 minutes old. Take a new photo to prove the time.',
+}
+const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+
+/** The newest code for one step of an order. It changes with every block. */
+export function useLiveCode(client, orderId, leg, on = true) {
+  const [text, setText] = useState(null)
+  useEffect(() => {
+    if (!on) return
+    let live = true
+    const read = () => client.provider.getBlock('latest').then((block) => live && setText(codeText({ address: client.address, orderId, leg, block })), () => {})
+    read()
+    const timer = setInterval(read, 12_000)
+    return () => { live = false; clearInterval(timer) }
+  }, [client, orderId, leg, on])
+  return text
+}
+
+/** Proves that a photo is new: a code that did not exist before has to be in the picture. */
+function LiveCode({ evidence: e }) {
+  const [open, setOpen] = useState(false)
+  const text = useLiveCode(e.client, e.orderId, e.leg, open)
+  return (
+    <div className="live-code">
+      {!open && !e.live?.time && <button type="button" className="plain" onClick={() => setOpen(true)}>Prove this photo is new</button>}
+      {open && !e.live?.time && text && (
+        <figure>
+          <QrCode text={text} label="Live code for this step" />
+          <figcaption>
+            <b>Put this code in the photo, next to the item.</b>
+            <span>It did not exist until a moment ago, and it changes with every block. So an old photo does not have it.</span>
+            {!e.client.sandbox && <a href={`#live/code/${e.orderId}`} target="_blank" rel="noreferrer">Show it on the other person's phone</a>}
+            <button type="button" className="plain" onClick={() => e.simulate(text)}>No camera? Simulate it on the sample photo</button>
+          </figcaption>
+        </figure>
+      )}
+      {e.live?.time && <p className="match" role="status"><b>Live code found.</b> It was made at {clock(e.live.time)}, so the photo was taken after that, unless somebody edited the code in.{e.live.simulated && ' Here we drew it onto a sample photo.'}</p>}
+      {open && e.live?.problem && <p className="warn" role="alert">{CODE_PROBLEMS[e.live.problem]}</p>}
+    </div>
+  )
+}
+
+/** For anybody who checks the record later: the code in the photo gives the earliest time, the chain gives the latest. */
+export function Freshness({ client, order, event, leg, proof }) {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    let on = true
+    const check = async () => {
+      const seen = await readCode(proof.photo)
+      const code = seen?.text === proof.live ? await checkCode(client.provider, { text: proof.live, address: client.address, orderId: order.id, leg }) : { problem: 'none' }
+      const recorded = await client.provider.getBlock(event.block)
+      return code.problem ? code : { from: code.time, to: recorded.timestamp }
+    }
+    check().then((r) => on && setResult(r), () => {})
+    return () => { on = false }
+  }, [client, order.id, event, leg, proof])
+  if (!result) return null
+  return result.problem
+    ? <span className="warn">The time of this photo is not proven.</span>
+    : <span className="match"><b>Live code checked.</b> Made at {clock(result.from)}, and the photo was locked on the chain at {clock(result.to)}.</span>
+}
+
+/** Draws a card with the code onto a sample photo. */
+async function sampleWithCode(url, text) {
+  const image = await createImageBitmap(await (await fetch(url)).blob())
+  const size = 960, side = Math.min(image.width, image.height)
+  const canvas = new OffscreenCanvas(size, size)
+  const g = canvas.getContext('2d')
+  g.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size)
+  const { n, path } = drawCode(text)
+  const scale = 215 / (n + 8)
+  g.translate(38, 690)
+  g.rotate(0.06)
+  g.fillStyle = '#f6f4ee'
+  g.fillRect(0, 0, 215, 215)
+  g.scale(scale, scale)
+  g.translate(4, 4)
+  g.fillStyle = '#161616'
+  g.fill(new Path2D(path))
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 })
 }

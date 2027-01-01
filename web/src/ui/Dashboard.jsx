@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatEther } from 'ethers'
 import { S } from '../domain.js'
-import { VIEWS, makeSample, summarise, toCsv } from '../dashboard.js'
+import { COURIERS, VIEWS, WAREHOUSES, expectedLoss, makeSample, riskOf, summarise, toCsv } from '../dashboard.js'
 import { Count } from './parts.jsx'
 
 const inr = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`
@@ -88,8 +88,40 @@ export function Dashboard({ client }) {
           </table></div>
         ) : <p className="soft">No open claims here.</p>}
       </section>
+      <Estimate records={sample.records} />
       <OnChain client={client} />
     </div>
+  )
+}
+
+/** Turns track records into money, which is what a seller or an insurer wants to know before sending. */
+function Estimate({ records }) {
+  const [price, setPrice] = useState(20000)
+  const [warehouse, setWarehouse] = useState('Warehouse 2')
+  const [courier, setCourier] = useState('Courier B')
+  const { parts, total } = expectedLoss(records, price, [warehouse, courier])
+  const safest = (list) => list.reduce((a, b) => (riskOf(records[b]) < riskOf(records[a]) ? b : a))
+  const best = [safest(WAREHOUSES), safest(COURIERS)]
+  const saving = total - expectedLoss(records, price, best).total
+  const Choice = ({ label, value, list, set }) => (
+    <label>{label}<select value={value} onChange={(e) => set(e.target.value)}>{list.map((n) => <option key={n}>{n}</option>)}</select></label>
+  )
+  return (
+    <section className="panel estimate">
+      <div>
+        <h2>What could the next parcel lose?</h2>
+        <p className="soft">A bad track record has a price. A seller or an insurer could look at it before the parcel leaves.</p>
+        <label>Value of the item <b>{inr(price)}</b><input type="range" min="1000" max="100000" step="1000" value={price} onChange={(e) => setPrice(Number(e.target.value))} /></label>
+        <div className="row">{Choice({ label: 'Warehouse', value: warehouse, list: WAREHOUSES, set: setWarehouse })}{Choice({ label: 'Courier', value: courier, list: COURIERS, set: setCourier })}</div>
+      </div>
+      <div role="status">
+        <p className="big-number">{inr(total)}</p>
+        <p>expected loss for this parcel</p>
+        <ul>{parts.map((p) => <li key={p.name}>{p.name}: {(p.risk * 100).toFixed(1)}% risk, {inr(p.cost)}</li>)}</ul>
+        {saving >= 1 && <p><button className="plain" onClick={() => { setWarehouse(best[0]); setCourier(best[1]) }}>Use {best[0]} and {best[1]}</button> and it falls by {inr(saving)}.</p>}
+        <p className="small soft">An estimate, not an insurance quote. The risk is the contract's own rate, from the sample track records.</p>
+      </div>
+    </section>
   )
 }
 

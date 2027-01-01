@@ -397,9 +397,9 @@ export class Client {
     })
     // The filter also matches other events whose first topic argument has the same value.
     return logs
-      .map((log) => ({ hash: log.transactionHash, event: escrowInterface.parseLog(log) }))
+      .map((log) => ({ hash: log.transactionHash, block: log.blockNumber, event: escrowInterface.parseLog(log) }))
       .filter(({ event }) => event?.fragment.inputs[0].name === 'orderId')
-      .map(({ hash, event }) => ({ hash, name: event.name, args: event.args }))
+      .map(({ hash, block, event }) => ({ hash, block, name: event.name, args: event.args }))
   }
 
   /** What an order has cost in network fees so far. A shared transaction counts in full. */

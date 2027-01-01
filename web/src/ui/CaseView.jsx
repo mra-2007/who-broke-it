@@ -10,7 +10,7 @@ import { Detective } from './Detective.jsx'
 import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
-import { Count } from './parts.jsx'
+import { Count, Freshness } from './parts.jsx'
 import { Clock, Payments } from './motion.jsx'
 import { ItemLabel } from './Item.jsx'
 
@@ -68,10 +68,10 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
             <section className="panel"><h2>View only</h2><p>This order belongs to a different test account, so you can inspect it but not act on it.</p></section>
           )}
           {order.dispute.round > 0 && !(mine && order.status === S.Disputed) && (
-            <section className="panel"><h2>The evidence</h2><Claim key={imports} order={order} /></section>
+            <section className="panel"><h2>The evidence</h2><Claim key={imports} client={client} order={order} /></section>
           )}
           <Detective key={`d${imports}-${order.history.length}`} order={order} />
-          <Log order={order} live={!client.sandbox} />
+          <Log client={client} order={order} live={!client.sandbox} />
         </div>
         <aside>
           <Time order={order} />
@@ -231,17 +231,20 @@ const describe = {
   OrderCancelled: () => 'Seller cancelled the listing',
 }
 
-function Log({ order, live }) {
+function Log({ client, order, live }) {
+  let done = 0 // handovers so far
   return (
     <section className="log">
       <h2>On the chain</h2>
       <ol>
         {order.history.map((e, i) => {
           const proof = e.name === 'HandedOver' ? readEvidence(e.args.scan.evidence) : e.name === 'DisputeOpened' ? readEvidence(e.args.evidence) : null
+          const leg = e.name === 'HandedOver' ? done++ : done
           return (
             <li key={i} data-kind={e.name}>
               <span>{describe[e.name]?.(e.args) ?? e.name}</span>
               {proof?.note && <span className="proof">{proof.photo && <img src={proof.photo} alt="Evidence" />}“{proof.note}” {proof.matches ? '(on this device, matches the chain)' : '(does not match the chain)'}</span>}
+              {proof?.live && proof.matches && <Freshness client={client} order={order} event={e} leg={leg} proof={proof} />}
               {live && <a href={`${SEPOLIA.explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer">Transaction</a>}
             </li>
           )

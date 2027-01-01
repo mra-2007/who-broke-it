@@ -1,25 +1,26 @@
 import { useEffect, useState } from 'react'
-import qrcode from 'qrcode-generator'
 import { explainError } from '../chain/client.js'
 import { CONDITIONS, STATUS } from '../domain.js'
+import { drawCode } from '../liveCode.js'
 import { Label } from './Stage.jsx'
 
 export const itemLink = (tag) => `${location.origin}${location.pathname}#live/item/${tag}`
 
+export function QrCode({ text, label }) {
+  const { n, path } = drawCode(text)
+  return (
+    <svg viewBox={`-3 -3 ${n + 6} ${n + 6}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      <rect x="-3" y="-3" width={n + 6} height={n + 6} fill="#fff" />
+      <path d={path} fill="#161616" />
+    </svg>
+  )
+}
+
 /** A QR code that opens the item's page on any phone. */
 export function ItemLabel({ tag }) {
-  const qr = qrcode(0, 'M')
-  qr.addData(itemLink(tag))
-  qr.make()
-  const n = qr.getModuleCount()
-  let path = ''
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`
   return (
     <figure className="label">
-      <svg viewBox={`-3 -3 ${n + 6} ${n + 6}`} role="img" aria-label="QR code for this item" shapeRendering="crispEdges">
-        <rect x="-3" y="-3" width={n + 6} height={n + 6} fill="#fff" />
-        <path d={path} fill="#161616" />
-      </svg>
+      <QrCode text={itemLink(tag)} label="QR code for this item" />
       <figcaption>Scan to see this item's history. The label is only a link and can be copied. The chip is what proves the item.</figcaption>
     </figure>
   )

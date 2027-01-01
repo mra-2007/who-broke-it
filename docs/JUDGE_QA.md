@@ -51,3 +51,7 @@
 **Is the dashboard real?** The page works, but its 1,200 parcels are made up, and the page says so. Losses with no clue are split with the same formula as the contract. Only the last section reads the connected contract. A real one would need a company's own order data, such as routes and prices in rupees.
 
 **Why would a company pay for this?** It is not ready for production. It would first need a link to courier scanner apps, rupee payments through a regulated partner, pooled insurance in place of a deposit for every parcel, an audit and legal review. We would start with phone and laptop sellers, their couriers and an insurer.
+
+**What stops an old photo?** A code made from the newest block can be put in the picture. The app checks it against the chain. Together with the block that records the handover, it gives the earliest and latest time of the photo. Editing a fresh code into an old picture is still possible. We say so, and the person who signs for it answers for it.
+
+**Why does the AI not check the seal?** We tried it on real parcel photos. It missed 4 of 9 tampered sides and wrongly flagged 4 of 6 clean ones. A warning that is often wrong would do harm right before a signature, so we left it out.

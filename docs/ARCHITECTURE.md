@@ -158,4 +158,4 @@ On Ethereum mainnet this would cost too much for ordinary parcels. The prototype
 
 ## Next
 
-A fresh code from the chain inside every photo, so that an old photo is harder to pass off as new. Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, insurers for sellers and warehouses too, a smaller bond for a seller who waits for the full payment, track records weighed by value, and routes with several couriers.
+Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, insurers for sellers and warehouses too, a smaller bond for a seller who waits for the full payment, track records weighed by value, and routes with several couriers.

@@ -2,11 +2,12 @@
 // contract decides what happens.
 import { CONDITION as C, NORMAL_WEIGHT, PARTY as P } from './domain.js'
 
-const hand = (say, scan = {}, note = '', photo = null) => ({
+const hand = (say, scan = {}, note = '', photo = null, serial = '') => ({
   do: 'handover',
   say,
   note,
   photo,
+  serial,
   scan: { condition: C.Perfect, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, ...scan },
 })
 const verdict = (say, v) => ({ do: 'verdict', say, verdict: { completeHandover: false, ...v } })
@@ -94,8 +95,8 @@ export const STORIES = [
     blurb: 'Mixed stock. The warehouse picks the wrong unit off the shelf.',
     sandboxOnly: true,
     steps: [
-      hand('The warehouse opens the box at intake. It is the right item, and it is perfect.', { opened: true }, 'Checked at intake, all fine', 'cup.jpg'),
-      hand("The courier opens it at pickup and finds another seller's unit. Both sign what they see.", { condition: C.Lost, opened: true }, 'Wrong unit in the box'),
+      hand('The warehouse opens the box at intake. It is the right item, and it is perfect.', { opened: true }, 'Checked at intake, all fine', 'cup.jpg', 'CUP-20418'),
+      hand("The courier opens it at pickup and finds another seller's unit. The serial number gives it away, and both sign what they see.", { condition: C.Lost, opened: true }, 'Wrong unit in the box', null, 'CUP-77103'),
       { do: 'skip', days: 3, say: 'The order goes no further, and the clock runs out.' },
       { do: 'settle', by: P.Seller, say: "Close the order. The warehouse had the item when it changed, so it pays the seller in full. The buyer is refunded." },
     ],

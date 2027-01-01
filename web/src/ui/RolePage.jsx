@@ -236,7 +236,7 @@ function Offer({ order, client, me, book, act, busy, instead = null }) {
     condition: order.condition, sealIntact: true, opened: false, weightGrams: order.weightGrams || NORMAL_WEIGHT,
     ...instead,
   })
-  const evidence = useEvidence(order, null)
+  const evidence = useEvidence(order, null, client)
   const sign = () => act('Signing', async () => {
     const offer = await makeOffer(client, { orderId: order.id, leg, scan: { ...scan, evidence: evidence.save() }, party: me })
     book.offers.put(order.id, offer)

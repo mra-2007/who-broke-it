@@ -1,7 +1,7 @@
 // The dashboard only shows sums of its sample parcels, so the sums have to agree with each other.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VIEWS, makeSample, riskOf, summarise, toCsv } from '../src/dashboard.js'
+import { VIEWS, expectedLoss, makeSample, riskOf, summarise, toCsv } from '../src/dashboard.js'
 
 const data = makeSample()
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`)
@@ -29,4 +29,9 @@ test('the risk follows the contract formula', () => {
   assert.equal(riskOf({ blame: 0, handled: 0 }), 0.02)
   assert.equal(riskOf({ blame: 1, handled: 100 }), 0.015)
   assert.equal(riskOf({ blame: 0, handled: 9900 }), 0.005)
+})
+
+test('the estimate is the price times the risk of each firm', () => {
+  const clean = { blame: 0, handled: 0 }
+  near(expectedLoss({ a: clean, b: clean }, 1000, ['a', 'b']).total, 40)
 })

@@ -56,6 +56,12 @@ export function makeSample(count = 1200) {
   return { parcels, records }
 }
 
+/** What one parcel can be expected to lose: its price times the risk of each firm that holds it. */
+export function expectedLoss(records, price, firms) {
+  const parts = firms.map((name) => ({ name, risk: riskOf(records[name]), cost: price * riskOf(records[name]) }))
+  return { parts, total: parts.reduce((a, p) => a + p.cost, 0) }
+}
+
 const total = (list, of) => list.reduce((a, x) => a + of(x), 0)
 
 /** The sums for one view: one row per courier, warehouse or route. Open claims are counted apart. */

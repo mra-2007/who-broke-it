@@ -64,7 +64,7 @@ function Handover({ order, step, client, chip, act, busy }) {
     condition: order.condition, sealIntact: true, opened: false, weightGrams: order.weightGrams || NORMAL_WEIGHT,
   }
   const [scan, setScan] = useState({ ...start, condition: Math.max(start.condition, order.condition) })
-  const evidence = useEvidence(order, step)
+  const evidence = useEvidence(order, step, client)
   const run = (withChip) => () =>
     act('Signing and sending', () =>
       client.handover({ orderId: order.id, leg, scan: { ...scan, evidence: evidence.save() }, chip: withChip }))
@@ -89,7 +89,7 @@ function Handover({ order, step, client, chip, act, busy }) {
 export function Report({ order, step, client, act, busy, as }) {
   const free = PARTIES.map((_, i) => i).filter((i) => !(order.dispute.claimedBy & (1 << i)))
   const [by, setBy] = useState(as ?? step?.by ?? (free.includes(holderAt(order.nextLeg)) ? holderAt(order.nextLeg) : free[0]))
-  const evidence = useEvidence(order, step)
+  const evidence = useEvidence(order, step, client)
   const [problem, setProblem] = useState(step?.problem ?? 0)
   if (!free.length || (as !== undefined && !free.includes(as))) return <p>The one report allowed on this order is already used.</p>
   return (
@@ -176,7 +176,7 @@ export function Jury({ order, step, client, act, busy }) {
       {step?.say && <p className="say">{step.say}</p>}
       <h2>The jury decides</h2>
       <Seats pool={JUROR_NAMES} drawn={jurors.map((a) => names.get(a) ?? `${a.slice(0, 8)}…`)} />
-      <Claim order={order} />
+      <Claim client={client} order={order} />
       <label className="field">What happened?
         <select value={verdict.liable} onChange={(e) => setVerdict({ ...verdict, liable: Number(e.target.value), condition: Math.max(verdict.condition, Math.min(3, order.condition + 1)) })}>
           <option value={PARTY.None}>There is no new damage</option>

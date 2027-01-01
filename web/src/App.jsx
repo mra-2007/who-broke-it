@@ -6,6 +6,7 @@ import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
 import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
 import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
+import { CodePage } from './ui/CodePage.jsx'
 import { Item } from './ui/Item.jsx'
 import { Cheat } from './ui/Cheat.jsx'
 import { Dashboard } from './ui/Dashboard.jsx'
@@ -31,6 +32,7 @@ function readLink() {
   const [first, page, value] = location.hash.slice(1).split('/')
   const mode = first === LIVE ? LIVE : PRACTICE
   const orderId = /^[1-9]\d{0,9}$/.test(value) ? Number(value) : null
+  if (page === 'code' && orderId) return { mode, view: { page, orderId } }
   if (page === 'order' && orderId) return { mode, view: { page: 'case', orderId } }
   if (page === 'item' && isAddress(value)) return { mode, view: { page: 'item', tag: value } }
   if (ROLES.some((r) => r.id === page)) return { mode, view: { page: 'role', role: page, orderId } }
@@ -38,7 +40,7 @@ function readLink() {
   return { mode, view: { page: 'home' } }
 }
 function linkTo(mode, view) {
-  const path = { case: `order/${view.orderId}`, item: `item/${view.tag}`, role: [view.role, view.orderId].filter(Boolean).join('/'), home: '' }[view.page] ?? view.page
+  const path = { case: `order/${view.orderId}`, code: `code/${view.orderId}`, item: `item/${view.tag}`, role: [view.role, view.orderId].filter(Boolean).join('/'), home: '' }[view.page] ?? view.page
   if (mode === PRACTICE && !path) return '#'
   return `#${mode}${path && '/'}${path}`
 }
@@ -268,7 +270,8 @@ export function App() {
             <div className="row"><button data-guide="signin" className="go" onClick={setup}>Set up a test account</button><button onClick={() => go(view, PRACTICE)}>Practice without one</button></div></div>
         )}
         {onRole && client?.canAct && <RolePage key={`${mode}${view.role}${view.orderId}${client.address}`} client={client} book={book} role={view.role} orderId={view.orderId} enter={enter} open={open} />}
-        {(view.page === 'item' || view.page === 'case') && client && !client.address && <div className="page"><p className="notice">The testnet contract is not set up here yet.</p></div>}
+        {['item', 'case', 'code'].includes(view.page) && client && !client.address && <div className="page"><p className="notice">The testnet contract is not set up here yet.</p></div>}
+        {view.page === 'code' && client?.address && <CodePage client={client} orderId={view.orderId} />}
         {view.page === 'item' && client?.address && <Item client={client} tag={view.tag} open={open} />}
         {view.page === 'case' && client?.address && (
           <CaseView key={`${client.address}:${view.orderId}`} client={client} orderId={view.orderId} {...book.recall(view.orderId)} back={() => history.back()} />

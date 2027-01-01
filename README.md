@@ -56,6 +56,16 @@ A small vision model lines up two photos, says whether they show a different ite
 
 It marks areas that changed. It is not a trained damage detector, and it can miss small cracks. The sample photos in the app have their damage drawn on.
 
+It compares photos of the item, not of the box. We tested it on 15 sides of real parcels from the [TAMPAR](https://github.com/a-nau/tampar) dataset. It found only 5 of 9 tampered sides and wrongly flagged 4 of 6 clean ones, so the app does not use it to judge tape or seals.
+
+### A photo that shows when it was taken
+
+Press **Prove this photo is new** in any photo step. The app shows a QR code made from the order, the step and the hash of the newest block. It did not exist until that block, so an old photo does not have it. On the testnet the code also opens on the other person's phone.
+
+When the photo is added, the app reads the code and checks it against the chain. The code and the photo are part of the evidence hash that everyone signs. So the code gives the earliest time of the photo, and the block that records the handover gives the latest. If no code can be read, the app says that the time is not proven.
+
+This does not stop somebody who edits a fresh code into an old picture. They would have to do that within minutes, and then sign for it.
+
 ### Why the split matters
 
 It is easy to say "the last person who signed for it is liable". That fails on a sealed box, because a courier who signs "looks fine" has not seen inside. We record what each person could actually see. When damage is certain but its source is not, a firm that breaks more parcels carries more of each unexplained loss. No one has to prove a single case for a careless firm to pay more over time.
@@ -95,6 +105,9 @@ Two short practice cases show this with the same contract: **A fake at the wareh
 - **Every item has a page.** On the testnet, a QR label opens the item's history on any phone. The label is only a link and can be copied. The chip is what proves the item.
 - **Commingling:** a fake or a mixed-up unit is a dispute like any other, with the same suspects and the same bonds. Each unit belongs to one seller and can be in one order at a time, so stock is never interchangeable. If the courier opens the box at pickup and finds the wrong unit, the warehouse pays the seller in full.
 - **Payouts:** 90% at an opened delivery or 50% at a sealed one, safely, because the seller's bond covers a full refund. The delivery step shows the exact amount.
+
+- **Serial numbers:** whoever packs the item can write down its serial number or IMEI. Whoever opens the box later types the one they see, and the app says at once if they differ. Only a salted hash of it goes on the chain, together with the photo and the note.
+- **What a parcel could lose:** the dashboard turns the contract's own risk rates into an expected loss in rupees for a chosen warehouse and courier. It is an estimate from sample data, not an insurance quote.
 
 A person finds the fake or the wrong unit, not the chain. The chain records who signed for it and moves the money. If nobody opens the box, it is found later, jurors confirm it, and the shared split may apply. If the giver will not sign what the receiver sees, the receiver should not take the item.
 

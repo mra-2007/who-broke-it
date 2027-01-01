@@ -125,11 +125,18 @@ footer { padding: 28px var(--pad) 44px; color: var(--soft); font-size: 15px; bor
 .dash table { width: 100%; border-collapse: collapse; font-size: 15.5px; font-variant-numeric: tabular-nums; }
 .dash :is(th, td) { text-align: left; padding: 11px 18px 11px 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 450; }
 .dash thead th { color: var(--soft); font-size: 14.5px; }
+.dash .estimate { grid-template-columns: 1.1fr 1fr; gap: 24px 60px; }
+.estimate > div { display: grid; gap: 14px; align-content: start; }
+.estimate label { display: grid; gap: 6px; color: var(--soft); flex: 1 1 150px; }
+.estimate label b { color: var(--ink); font-size: 1.2rem; font-weight: 560; }
+.estimate input { width: 100%; accent-color: #c48a12; padding: 0; }
+.big-number { font-size: clamp(2.4rem, 4.5vw, 3.6rem); font-weight: 560; font-stretch: 114%; line-height: 1; }
+.estimate ul { color: var(--soft); font-size: 15.5px; }
 .onchain { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 30px; }
 .onchain dl { display: flex; flex-wrap: wrap; gap: 16px 48px; margin-top: 6px; }
 .onchain dd { font-size: 1.35rem; }
 @media (max-width: 900px) {
-  .dash-charts { grid-template-columns: minmax(0, 1fr); }
+  .dash-charts, .dash .estimate { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: 1fr 1fr; }
   .tiles > div, .tiles > div + div { border-left: 0; padding: 16px 12px 16px 0; }
   .dash .panel { padding: 20px; }
@@ -320,6 +327,14 @@ input[type='file']::file-selector-button { font: 550 15px var(--font); backgroun
 .evidence p { grid-column: 1 / -1; font-size: 15px; color: var(--soft); }
 .evidence p.warn { color: var(--red); }
 .evidence > img { width: 190px; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.live-code { grid-column: 1 / -1; }
+.live-code figure { display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.live-code svg, .code-big svg { display: block; width: 100%; border-radius: 6px; }
+.live-code figcaption { display: grid; gap: 8px; justify-items: start; font-size: 15px; color: var(--soft); }
+.live-code figcaption b { font-size: 1.05rem; color: var(--ink); }
+.evidence p.match, .match { color: var(--soft); font-size: 15px; }
+.match b { color: var(--ok); }
+.code-big { width: min(420px, 100%); background: #fff; border-radius: 10px; padding: 8px; }
 .samples .plain { padding: 0 6px; min-height: 32px; }
 .payday { color: var(--soft); }
 .payday b { font-size: 1.7rem; font-weight: 560; font-stretch: 114%; color: var(--ink); margin-right: 8px; }
@@ -572,6 +587,8 @@ aside .clock b { font-size: 1.3rem; }
   .drift { left: 0; top: -1.4em; padding: 0; }
   .risk { align-items: start; flex-direction: column; gap: 8px; }
   .how li { grid-template-columns: 44px 1fr; }
+  .live-code figure { grid-template-columns: 1fr; }
+  .live-code svg { max-width: 240px; }
   .proof > div { grid-template-columns: 1fr; }
   .tricks li { grid-template-columns: 1fr; }
   .tricks .verdict { max-width: none; }
