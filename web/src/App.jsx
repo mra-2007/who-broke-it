@@ -77,7 +77,7 @@ async function startSandbox() {
 
 async function startLive() {
   const provider = await sepoliaProvider()
-  const published = await fetch('./deployment.json').then((r) => r.json()).catch(() => ({}))
+  const published = await fetch('./deployment.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}))
   const own = store.get('deployment')
   const deployment = [own, published].find((d) => d?.address && d.code === CODE)
   const client = new Client({ provider, address: deployment?.address ?? null, operatorKey: store.get('operator') })
