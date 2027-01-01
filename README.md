@@ -10,7 +10,7 @@ Track 3, Returns and Disputes.
 | Contract (Sepolia) | [`0x055E88A66166E5bC40511d442F237a0F7AB8061a`](https://sepolia.etherscan.io/address/0x055E88A66166E5bC40511d442F237a0F7AB8061a) ([deployment transaction](https://sepolia.etherscan.io/tx/0x18169e11e62ef9fae27518dfe335b5a4191c839ae1c6d10d3886f1f772741334), [verified source](https://repo.sourcify.dev/11155111/0x055E88A66166E5bC40511d442F237a0F7AB8061a)) |
 | Demo video | _added before submission_ |
 
-Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all.
+Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all. The **Dashboard** page shows what a logistics company would get from the record: loss by courier, warehouse and route, open claims and money at risk. Its parcels are sample data and labelled as such. Only the last section is read from the contract.
 
 The live app opens in **Practice** mode, which runs the real contract on a private chain inside the page. You can try every case with no wallet and no test ETH.
 

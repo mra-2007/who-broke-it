@@ -11,6 +11,7 @@ export const PAGES = {
   case: ['One order, start to end', 'You see who had the parcel, what each one signed, and who pays.'],
   item: ['The life of one item', 'Its chip, its worst recorded condition and its past orders.'],
   cheat: ['Attack the system', 'You play a dishonest company. Each button sends a real attack to the contract.'],
+  dashboard: ['For the company', 'Losses by courier, warehouse and route. The parcels are made up. Press a bar to see only its parcels.'],
   setup: ['Use the real testnet', 'This is only for showing it on a public blockchain. To learn the app, use Practice at the top.'],
 }
 

@@ -47,3 +47,7 @@
 **How accurate is the AI?** We tested it on one sample photo with drawn damage, so we do not claim an accuracy figure. It is good at "this is a different item" and weaker on small cracks.
 
 **What does the AI cost?** Nothing per check. It is a 3.3 MB download that runs on the user's device.
+
+**Is the dashboard real?** The page works, but its 1,200 parcels are made up, and the page says so. Losses with no clue are split with the same formula as the contract. Only the last section reads the connected contract. A real one would need a company's own order data, such as routes and prices in rupees.
+
+**Why would a company pay for this?** It is not ready for production. It would first need a link to courier scanner apps, rupee payments through a regulated partner, pooled insurance in place of a deposit for every parcel, an audit and legal review. We would start with phone and laptop sellers, their couriers and an insurer.
