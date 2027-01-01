@@ -8,7 +8,23 @@ Track 3, Returns and Disputes.
 |---|---|
 | Live app | https://mra-2007.github.io/who-broke-it/ |
 | Contract (Sepolia) | [`0x055E88A66166E5bC40511d442F237a0F7AB8061a`](https://sepolia.etherscan.io/address/0x055E88A66166E5bC40511d442F237a0F7AB8061a) ([deployment transaction](https://sepolia.etherscan.io/tx/0x18169e11e62ef9fae27518dfe335b5a4191c839ae1c6d10d3886f1f772741334), [verified source](https://repo.sourcify.dev/11155111/0x055E88A66166E5bC40511d442F237a0F7AB8061a)) |
+| Real orders on Sepolia | _added with the transaction links before submission_ |
 | Demo video | _added before submission_ |
+| Project document | [PROJECT.md](docs/PROJECT.md) or [PDF](docs/PROJECT.pdf): problem, solution and architecture |
+
+## Short answers
+
+| | |
+|---|---|
+| Who does not trust whom? | The seller, warehouse, courier and buyer. Each one saves money if another is blamed. |
+| Why not a normal database? | Whoever hosts it can change a record, and also holds the money. This contract has no owner and no admin key. |
+| Does it work? | Yes. The contract is deployed on Sepolia, and every case can be played in the browser. 68 contract tests and 28 app tests pass. |
+| How is the item linked to the chain? | Its chip signs every handover, so a copied label fails. The chip is simulated in this prototype. |
+| What is new? | Hidden damage with no clue is shared by track record, from money locked in advance. Careless firms pay more. |
+| What stays private? | Names, photos, notes and serial numbers. The chain gets one salted hash. |
+| What does it cost? | A full return takes about 946,000 gas on a standard chain. Many parcels can share one transaction. Sepolia charges more, and [the details are here](docs/ARCHITECTURE.md#cost). |
+| Could a real network use it? | Not yet. It needs insurers for the deposits, links to courier scanners and an audit. We would start with phones and laptops. |
+
 
 Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all. The **Dashboard** page shows what a logistics company would get from the record: loss by courier, warehouse and route, open claims and money at risk. Its parcels are sample data and labelled as such. Only the last section is read from the contract.
 
@@ -68,7 +84,7 @@ This does not stop somebody who edits a fresh code into an old picture. They wou
 
 ### Why the split matters
 
-It is easy to say "the last person who signed for it is liable". That fails on a sealed box, because a courier who signs "looks fine" has not seen inside. We record what each person could actually see. When damage is certain but its source is not, a firm that breaks more parcels carries more of each unexplained loss. No one has to prove a single case for a careless firm to pay more over time.
+A drop can break a phone and leave the seal whole. So blaming whoever sealed the box is unfair, and so is blaming whoever held it last. A courier who signs for a sealed box and says "looks fine" has not seen inside. We record what each person could actually see. When damage is certain but its source is not, a firm that breaks more parcels carries more of each unexplained loss. No one has to prove a single case for a careless firm to pay more over time.
 
 This has a cost, and we state it openly: **in a case with no clue, honest firms pay a share too.** They can avoid it by opening the box at handover, which clears everyone before them.
 

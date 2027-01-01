@@ -111,7 +111,7 @@ The report holds the model's hash, the similarity, the finding and the boxes. It
 
 ## Privacy
 
-On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos, notes and AI reports stay on the device, unless someone saves a case file and sends it to a juror. That file is encrypted with a passphrase (AES-GCM, with the key made by 600,000 rounds of PBKDF2). Photos are redrawn before they are stored, which drops the location and camera data that phones add. The salt stops anyone guessing a short note from its hash.
+On chain: account addresses, price, condition, weight, seal and a salted hash of the evidence. Names, addresses, photos, notes, serial numbers and AI reports stay on the device, unless someone saves a case file and sends it to a juror. That file is encrypted with a passphrase (AES-GCM, with the key made by 600,000 rounds of PBKDF2). Photos are redrawn before they are stored, which drops the location and camera data that phones add. The salt stops anyone guessing a short note from its hash.
 
 Order prices and account activity are public, so a firm's volume can be estimated. The item page does not show the owner's address, but anyone can still read it on the chain. Buyers should use a fresh address per order.
 
@@ -136,6 +136,7 @@ A disputed order adds a report, a jury draw (about 184,000) and a verdict.
 
 - *One van, one transaction.* The app sends many signed handovers together through Multicall3. Simulated on Sepolia with 10 parcels, warehouse intake fell from 112,000 to 77,000 gas each, which is 31% less. Courier pickup fell by 32% and delivery by 25%. A bad signature stops only its own parcel.
 - *Jurors join only when a dispute starts* in the demo, so an order without one needs no juror accounts.
+- *Signed receipts kept off the chain* would be the next saving. We store every handover so that nobody has to keep a receipt safe or show it in time.
 - *Signatures, photos and AI checks cost nothing,* because they never go on the chain.
 
 At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 946,000 gas costs about $0.03, before the layer 2's data fee. A van-load of handovers can share one transaction, because `handover` does not care who sends it. The practice chain has no Multicall3, so there the app uses a small stand-in with the same interface.
@@ -158,4 +159,4 @@ On Ethereum mainnet this would cost too much for ordinary parcels. The prototype
 
 ## Next
 
-Reading serial numbers from photos, real NFC chips, shock sensors inside the box as another clue, stablecoin payments, insurers for sellers and warehouses too, a smaller bond for a seller who waits for the full payment, track records weighed by value, and routes with several couriers.
+Reading serial numbers from photos, real NFC chips, stablecoin payments, insurers for sellers and warehouses too, a smaller bond for a seller who waits for the full payment, track records weighed by value, and routes with several couriers.

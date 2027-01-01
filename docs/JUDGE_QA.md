@@ -55,3 +55,9 @@
 **What stops an old photo?** A code made from the newest block can be put in the picture. The app checks it against the chain. Together with the block that records the handover, it gives the earliest and latest time of the photo. Editing a fresh code into an old picture is still possible. We say so, and the person who signs for it answers for it.
 
 **Why does the AI not check the seal?** We tried it on real parcel photos. It missed 4 of 9 tampered sides and wrongly flagged 4 of 6 clean ones. A warning that is often wrong would do harm right before a signature, so we left it out.
+
+**Why not simply charge whoever sealed the box?** That fits a wrong item. It is unfair for breakage, because a drop can break the item and leave the seal whole. Then the seller would pay for the courier's drop.
+
+**Isn't a split just guessing?** It does not say who did it. It shares a loss that nobody can explain, by a rule everyone accepted first. A firm that does not want the risk can open the box.
+
+**Why put every handover on the chain?** Signed receipts kept off the chain would be cheaper, and that is the best next saving. We store them so that nobody has to keep a receipt safe or show it in time.
