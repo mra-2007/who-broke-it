@@ -8,7 +8,7 @@ One parcel, one question: who pays? Record the browser at 1280 by 800 or larger.
 |---|---|---|
 | 0:00 | Front page. Scroll until the parcel breaks | "The box arrives perfect. The item inside is broken. Everyone who signed for it was honest. So who pays?" |
 | 0:15 | The five pictures on the front page | "In Hyderabad, a buyer got a used laptop in place of a new one, and a consumer commission had to order the refund. Nobody had a signed record of what was in the box, or when it changed. We built one that also holds the money." |
-| 0:35 | Press **Sepolia testnet**, then **Broken inside a sealed box** | "This is the real contract on a public test network. The buyer's money and the seller's deposit are already locked." |
+| 0:35 | Press **Sepolia testnet**. Show the two finished orders, then press **Broken inside a sealed box** | "This is the real contract on a public test network. Two disputes already finished here, and anyone can check them. Now a new one. The buyer's money and the seller's deposit are already locked." |
 | 0:45 | First handover. Press **Prove this photo is new**, then **Simulate it on the sample photo**, then **Sign and hand over** | "The giver, the receiver and the item's chip all sign. The chip is simulated here. This code is made from the newest block, so an old photo does not have it. Here we draw it onto a sample photo." |
 | 1:05 | Second handover. Point at the rupee amount, then sign | "Before signing, the courier sees what a sealed box could cost it. Opening the box together takes that to zero." |
 | 1:15 | Delivery, then **Report it to a jury** | "The buyer opens it, and the saucer is cracked. An AI on the buyer's own device compares the photos and marks what changed. It never decides who pays." |

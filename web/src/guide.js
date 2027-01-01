@@ -14,6 +14,7 @@ export const PAGES = {
   cheat: ['Attack the system', 'You play a dishonest company. Each button sends a real attack, and the contract should block it.'],
   dashboard: ['For the company', 'Losses by courier, warehouse and route. The parcels are made up. Press a bar to see only its parcels.'],
   companies: ['Connect a company', 'How a warehouse or courier signs scans from its own software. Press Run it here to see the code work.'],
+  live: ['On the real testnet', 'Look at finished orders first. Then run your own case, and the app tells you what to press.'],
   setup: ['Use the real testnet', 'This is only for showing it on a public blockchain. To learn the app, use Practice at the top.'],
 }
 
@@ -22,6 +23,7 @@ export const PAGES = {
  * If a page shows several of these buttons, the first in this list is the one to press.
  */
 export const STEPS = {
+  resume: ['You have an order that is not finished. Carry on with it.', null],
   next: ['Your part is done. Go to the page of the person who has to act now.', null],
   paid: ['The order is finished. See who paid and why.', null],
   offer: ['Look at the parcel, choose its condition, then sign what you see. A photo helps you later.', 'Signing is free. Be honest: if you sign that it is fine and it gets worse while you have it, you pay.'],
@@ -43,7 +45,8 @@ export const STEPS = {
   account: ['Make a test account. It lives only in this browser.', 'Use it for free test ETH only. Never send real money to it.'],
   fund: ['Copy your address, then ask a faucet for free test ETH.', 'Test ETH has no value.'],
   deploy: ['Put the contract on the testnet.', 'It uses a tiny amount of test ETH.'],
-  opened: ['Setup is done. Open the app.', null],
+  opened: ['Setup is done. Now run a case.', null],
+  case: ['Press a case. The app opens the order, then tells you what to do at each step.', 'It uses free test ETH, which has no value.'],
   start: ['Open the seller page and list a cup. After each step, the app shows you who acts next.', 'Practice money is not real, so you cannot lose anything.'],
 }
 

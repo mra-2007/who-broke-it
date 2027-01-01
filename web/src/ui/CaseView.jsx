@@ -10,11 +10,12 @@ import { Detective } from './Detective.jsx'
 import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
+import { NextBar } from './Progress.jsx'
 import { Count, Freshness, useSurprise } from './parts.jsx'
 import { Clock, Payments } from './motion.jsx'
 import { ItemLabel } from './Item.jsx'
 
-export function CaseView({ client, orderId, story: storyId, chip, back }) {
+export function CaseView({ client, orderId, story: storyId, chip, back, again }) {
   const [order, setOrder] = useState(null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -52,7 +53,9 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   const drawn = storyId === 'surprise' && order.history.filter((e) => e.name === 'HandedOver').length > 1
   const done = stepsDone(order.history, skipped || drawn)
   const step = story?.steps[done] ?? null
+  const settled = order.status === S.Settled
   const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
+  const looking = !client.sandbox && !mine // somebody who checks the record
   return (
     <div className="page">
       <Route order={order} title={story?.title ?? `Order ${order.id}`} scan={Boolean(busy)}>
@@ -67,13 +70,14 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           ) : mine ? (
             <Desk key={`${done}-${order.status}-${imports}`} order={order} step={step} client={client} chip={client.makeChip(chip)} act={act} busy={busy} onSkip={() => setSkipped(true)} />
           ) : (
-            <section className="panel"><h2>View only</h2><p>This order belongs to a different test account, so you can inspect it but not act on it.</p></section>
+            <section className="panel"><h2>You are looking at someone else's order</h2><p>You can check everything here. Only the account that opened the order can act on it.</p></section>
           )}
+          {looking && <Log client={client} order={order} live />}
           {order.dispute.round > 0 && !(mine && order.status === S.Disputed) && (
             <section className="panel"><h2>The evidence</h2><Claim key={imports} client={client} order={order} /></section>
           )}
           <Detective key={`d${imports}-${order.history.length}`} order={order} />
-          <Log client={client} order={order} live={!client.sandbox} />
+          {!looking && <Log client={client} order={order} live={!client.sandbox} />}
         </div>
         <aside>
           <Time order={order} />
@@ -84,8 +88,15 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
           <CaseFile order={order} onOpened={() => setImports((n) => n + 1)} />
         </aside>
       </div>
+      {(mine || settled) && <NextBar at={Math.min(done + 1, story?.steps.length || 1)} of={story?.steps.length ?? 0} label={order.status === S.Disputed && step?.do === 'verdict' ? 'Look at the evidence, then sign the verdict.' : step?.say ?? 'Choose what happens next.'} busy={busy} live={!client.sandbox} finished={settled ? whoPays(order) : null} again={again} />}
     </div>
   )
+}
+
+/** One line that says who carried the loss. */
+function whoPays(order) {
+  const names = order.history.find((e) => e.name === 'OrderSettled').args.paidByParty.flatMap((v, i) => (v > 0n ? [partyName(i)] : []))
+  return names.length ? `${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${names.length > 1 ? 'pay' : 'pays'}.` : 'Nobody owes anything.'
 }
 
 function Outcome({ order, client, mine, act, busy }) {
@@ -110,9 +121,9 @@ function Outcome({ order, client, mine, act, busy }) {
       <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : order.condition === 3 ? 'The buyer is refunded' : 'Nobody owes anything'}</h2>
       <Payments rows={rows} show={(v) => <Count value={Number(v)} show={(n) => rupees(BigInt(n))} />} />
       {!kept && !compensated && <p>{order.condition === 3 ? 'The seller is paid nothing, because the item was not what they sold.' : 'The seller has the item back.'}</p>}
-      <p>No platform approved this. The contract paid it out of the money already locked.</p>
+      <p>No platform approved this. The contract paid it out of the money already locked.{!client.sandbox && <> <a href={`${SEPOLIA.explorer}/tx/${settled.hash}`} target="_blank" rel="noreferrer">See the payout on Etherscan</a></>}</p>
       {mine && free > 0n && (
-        <button data-guide="withdraw" className="go" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
+        <button data-guide="withdraw" disabled={Boolean(busy)} onClick={() => act('Withdrawing', () => client.withdrawAll(PARTY.Buyer))}>
           {busy ?? `Withdraw the buyer's balance, ${rupees(free)}`}
         </button>
       )}

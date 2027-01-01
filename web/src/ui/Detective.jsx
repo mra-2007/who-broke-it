@@ -52,7 +52,7 @@ export function Detective({ order }) {
           ? <p>No photo shows a clear change.</p>
           : <p className="case-closed">It changed while the {list(result.holders.map((p) => partyName(p).toLowerCase()))} had it.</p>)}
       </div>
-      <button className="go" disabled={at !== null} onClick={run}>{at !== null ? `Checking photo ${at + 1} of ${steps.length}` : result ? 'Run it again' : 'Find where it broke'}</button>
+      <button disabled={at !== null} onClick={run}>{at !== null ? `Checking photo ${at + 1} of ${steps.length}` : result ? 'Run it again' : 'Find where it broke'}</button>
       <p className="small">This runs on your device. It is a lead, not a verdict: the signatures and the jury decide who pays.</p>
     </section>
   )

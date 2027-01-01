@@ -8,8 +8,7 @@ import { ROLES } from '../roles.js'
 
 const STOPS = ['Seller', 'Warehouse', 'Courier', 'Buyer']
 
-export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open, enter, cheat, dashboard, companies, setup, opening, onOpened }) {
-  const stories = STORIES.filter((s) => mode === 'practice' || !s.sandboxOnly)
+export function Home({ ready, orders, begin, open, enter, cheat, dashboard, companies, opening, onOpened }) {
   return (
     <>
       <Journey key={opening} play={Boolean(opening)} onOpened={onOpened} enter={enter} cheat={cheat} />
@@ -29,20 +28,13 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
       </section>
       <section className="wide" id="cases">
         <WrittenHeading>Or watch a case play out</WrittenHeading>
-        {needsSetup ? (
-          <div className="panel">
-            <p>{hasContract ? 'To run a case on the testnet you need a throwaway test account with a little free test ETH.' : 'The testnet contract is not set up here yet.'} Practice mode needs nothing.</p>
-            <button className="go" onClick={setup}>Set up a test account</button>
-          </div>
-        ) : (
-          <ul className="stories">
-            {stories.map((s) => (
-              <li key={s.id}>
-                <button disabled={!ready} onClick={() => begin(s)}><strong>{s.title}</strong><span>{s.blurb}</span></button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="stories">
+          {STORIES.map((s) => (
+            <li key={s.id}>
+              <button disabled={!ready} onClick={() => begin(s)}><strong>{s.title}</strong><span>{s.blurb}</span></button>
+            </li>
+          ))}
+        </ul>
         {orders.length > 0 && (
           <p className="recent">Recent orders: {orders.map((o) => <button key={o.id} className="plain" onClick={() => open(o.id)}>{o.id} {STATUS[o.status].toLowerCase()}</button>)}</p>
         )}

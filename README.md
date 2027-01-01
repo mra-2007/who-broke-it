@@ -163,7 +163,7 @@ npm run dev              # open the printed address
 
 ### Deploy to Sepolia
 
-Open the app, choose **Sepolia testnet**, then **Set up**. It makes a throwaway account in your browser, links to faucets, deploys the contract and publishes its source to Sourcify. No private key goes into a file or a terminal.
+**Sepolia testnet** opens a page with the finished orders, which need no account. To run your own, press **Make a test account**. The app makes a throwaway account in your browser, links to faucets, deploys the contract and publishes its source to Sourcify. No private key goes into a file or a terminal.
 
 ## Repository
 

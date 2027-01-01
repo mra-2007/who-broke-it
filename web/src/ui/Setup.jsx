@@ -79,7 +79,7 @@ export function Setup({ client, store, reconnect, done }) {
   return (
     <section className="page setup">
       <header className="setup-head">
-        <h1>Set up the testnet</h1>
+        <h1>Get ready for the testnet</h1>
         <p className="say">This makes a throwaway account in this browser. Use it for free test ETH only, never for real money.</p>
       </header>
       {message && <p className="notice" role="status">{message}</p>}
@@ -118,12 +118,14 @@ export function Setup({ client, store, reconnect, done }) {
           <h2>Contract</h2>
           {address ? (
             <>
-              <p><a href={`${SEPOLIA.explorer}/address/${address}`} target="_blank" rel="noreferrer"><code className="full">{address}</code></a></p>
+              <p>Nothing to do. The contract is already on Sepolia: <a href={`${SEPOLIA.explorer}/address/${address}`} target="_blank" rel="noreferrer"><code className="full">{address}</code></a></p>
+              <details><summary>For developers</summary>
               <div className="row">
                 <button onClick={verify} disabled={Boolean(busy)}>Publish the source code</button>
                 <button className="plain" onClick={useExisting}>Use a different contract</button>
               </div>
               {deployment?.txHash && !old && <><p>For the README and <code>web/public/deployment.json</code>:</p><pre>{JSON.stringify(deployment, null, 2)}</pre></>}
+              </details>
             </>
           ) : (
             <>
@@ -138,7 +140,7 @@ export function Setup({ client, store, reconnect, done }) {
       </ol>
       </div>
       {busy && <p className="busy" role="status">{busy}…</p>}
-      {wallet && address && <button data-guide="opened" className="go" onClick={() => { reconnect(); done() }}>Open the app</button>}
+      {wallet && address && <button data-guide="opened" className="go" onClick={() => { reconnect(); done() }}>Run a case</button>}
     </section>
   )
 }

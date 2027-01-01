@@ -7,6 +7,8 @@ import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
 import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
 import { CodePage } from './ui/CodePage.jsx'
+import { Live } from './ui/Live.jsx'
+import { Opening } from './ui/Progress.jsx'
 import { Item } from './ui/Item.jsx'
 import { Cheat } from './ui/Cheat.jsx'
 import { Companies } from './ui/Companies.jsx'
@@ -17,6 +19,7 @@ import { RolePage } from './ui/RolePage.jsx'
 import { Setup } from './ui/Setup.jsx'
 import { calm } from './scene/writing.jsx'
 import { createOffers } from './offers.js'
+import { realOrder } from './realOrders.js'
 import { ROLES } from './roles.js'
 
 const store = {
@@ -130,7 +133,7 @@ function LiveBar({ client, failed, setup, run }) {
               : balance === null ? 'Your test account is ready.'
                 : balance === 0n ? 'Your test account has no test ETH yet.'
                   : `Your test account has ${Number(formatEther(balance)).toFixed(4)} test ETH.`}</p>
-      {client && (ready && balance !== 0n ? run && <button onClick={run}>Choose a case to run</button> : setup && <button onClick={setup}>{ready ? 'Get free test ETH' : 'Set up a test account'}</button>)}
+      {client && (ready && balance !== 0n ? run && <button onClick={run}>Run a guided case</button> : setup && <button onClick={setup}>{ready ? 'Get free test ETH' : 'Set up a test account'}</button>)}
     </div>
   )
 }
@@ -140,6 +143,7 @@ export function App() {
   const [client, setClient] = useState(null)
   const [view, setView] = useState(() => readLink().view)
   const [busy, setBusy] = useState('Starting the practice chain')
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState(null)
   const [orders, setOrders] = useState([])
   // The opening plays on the first visit, and again when somebody asks. The number restarts it.
@@ -189,47 +193,51 @@ export function App() {
     for (const step of [change.ready, change.finished]) step.catch(() => {})
   }
   const home = () => go({ page: 'home' })
-  const cases = () => requestAnimationFrame(() => document.getElementById('cases')?.scrollIntoView())
-  /** The front page looks the same on both networks, so this opens the place where the next step is. */
-  const goLive = () => {
-    if (onRole) return go({ ...view, orderId: null }, LIVE)
-    if (!store.get('operator')) return setup()
-    go({ page: 'home' }, LIVE)
-    setTimeout(cases, calm() ? 0 : 350)
-  }
+  /** The testnet has its own start page. */
+  const goLive = () => go({ page: 'home' }, LIVE)
   const enter = (role, orderId = null) => go({ page: 'role', role, orderId })
   const open = (orderId) => go({ page: 'case', orderId })
   const setup = () => go({ page: 'setup' }, LIVE)
 
-  async function begin(story) {
+  const begin = (story) => alone(() => start(story))
+  /** Pays for an order that was listed, if the page was closed before the buyer paid. */
+  const resume = (orderId) => alone(() => openCase(async () => {
+    setBusy('Paying into escrow')
+    await client.buy(orderId)
+    return orderId
+  }))
+  async function alone(job) {
     // Two starts at once would both count on the same deposits, also from two tabs.
-    if (!navigator.locks) return start(story)
+    if (!navigator.locks) return job()
     await navigator.locks.request(`wbi.start.${client.sandbox ? client.address : LIVE}`, { ifAvailable: true }, (lock) =>
-      lock ? start(story) : setError('A case is already being started in this browser. Wait for that one to open.'))
+      lock ? job() : setError('A case is already being started in this browser. Wait for that one to open.'))
   }
-  async function start(story) {
+  async function openCase(job) {
     setError(null)
+    setStarting(true)
     try {
-      setBusy('Preparing the demo accounts')
-      await client.prepareCast(setBusy)
-      const seeded = story.seedCourierRecord && client.sandbox && !client.seeded
-      if (seeded) {
-        setBusy(`Adding one earlier damaged parcel to the courier's record${client.isInsured(client.roles[PARTY.Courier].address) ? '. Your device asks for two extra signatures' : ''}`)
-        await seedCourierRecord(client)
-        client.seeded = true
-      }
-      setBusy('The seller lists the item and the buyer pays into escrow')
-      const chip = `${story.id}:${Date.now()}`
-      const { orderId } = await client.openOrder(chip)
-      // The chain does not know about stories, so this browser remembers which one it is.
-      book.remember(orderId, { story: story.id, chip })
-      open(orderId)
+      open(await job())
     } catch (e) {
       setError(explainError(e))
     } finally {
       setBusy(null)
+      setStarting(false)
     }
   }
+  const start = (story) => openCase(async () => {
+    setBusy('Preparing the demo accounts')
+    await client.prepareCast(setBusy)
+    const seeded = story.seedCourierRecord && client.sandbox && !client.seeded
+    if (seeded) {
+      setBusy(`Adding one earlier damaged parcel to the courier's record${client.isInsured(client.roles[PARTY.Courier].address) ? '. Your device asks for two extra signatures' : ''}`)
+      await seedCourierRecord(client)
+      client.seeded = true
+    }
+    const chip = `${story.id}:${Date.now()}`
+    // The chain does not know about stories, so this browser remembers which one it is.
+    const { orderId } = await client.openOrder(chip, { onStep: setBusy, onListed: (id) => book.remember(id, { story: story.id, chip }) })
+    return orderId
+  })
 
   const needsSetup = mode === LIVE && client && !client.canAct
   const onRole = view.page === 'role'
@@ -249,23 +257,27 @@ export function App() {
             <button aria-pressed={mode === PRACTICE} onClick={() => mode === LIVE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, PRACTICE)}>Practice</button>
             <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && goLive()}>Sepolia testnet</button>
           </div>
-          <Guide page={onRole ? view.role : view.page} seen={store.get('guided')} onSeen={() => store.set('guided', true)} />
+          <Guide page={onRole ? view.role : view.page === 'home' && mode === LIVE ? 'live' : view.page} seen={store.get('guided')} onSeen={() => store.set('guided', true)} />
         </div>
       </header>
       {mode === LIVE && (
-        <LiveBar client={client} failed={Boolean(error) && !client} setup={view.page === 'setup' ? null : setup}
-          run={view.page === 'home' ? cases : null} />
+        <LiveBar client={client} failed={Boolean(error) && !client} setup={['setup', 'home'].includes(view.page) ? null : setup}
+          run={view.page === 'home' ? null : goLive} />
       )}
       </div>
       <main>
         {(error || busy) && (
           <div className="toast">
             {error && <p className="error" role="alert">{error} <button className="plain" onClick={() => (client ? setError(null) : connect(mode))}>{client ? 'Dismiss' : 'Try again'}</button></p>}
-            {busy && view.page !== 'cheat' && <p className="busy" role="status">{busy}…</p>}
+            {busy && starting && mode === LIVE && <Opening at={busy} />}
+            {busy && !(starting && mode === LIVE) && !(mode === LIVE && view.page === 'home') && view.page !== 'cheat' && <p className="busy" role="status">{busy}…</p>}
           </div>
         )}
-        {view.page === 'home' && (
-          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} dashboard={() => go({ page: 'dashboard' })} companies={() => go({ page: 'companies' })} setup={setup} opening={opening} onOpened={() => store.set('opened', true)} />
+        {view.page === 'home' && mode === LIVE && (
+          <Live client={client} book={book} busy={busy} begin={begin} resume={resume} open={open} enter={enter} setup={setup} practice={() => go({ page: 'home' }, PRACTICE)} />
+        )}
+        {view.page === 'home' && mode === PRACTICE && (
+          <Home ready={Boolean(client) && !busy} orders={orders} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} dashboard={() => go({ page: 'dashboard' })} companies={() => go({ page: 'companies' })} opening={opening} onOpened={() => store.set('opened', true)} />
         )}
         {view.page === 'cheat' && <Cheat start={startSandbox} />}
         {view.page === 'dashboard' && <Dashboard client={client} companies={() => go({ page: 'companies' })} />}
@@ -282,7 +294,7 @@ export function App() {
         {view.page === 'code' && client?.address && <CodePage client={client} orderId={view.orderId} />}
         {view.page === 'item' && client?.address && <Item client={client} tag={view.tag} open={open} />}
         {view.page === 'case' && client?.address && (
-          <CaseView key={`${client.address}:${view.orderId}`} client={client} orderId={view.orderId} {...book.recall(view.orderId)} back={() => history.back()} />
+          <CaseView key={`${client.address}:${view.orderId}`} client={client} orderId={view.orderId} {...(book.recall(view.orderId) ?? { story: realOrder(client, view.orderId)?.story })} back={() => history.back()} again={home} />
         )}
       </main>
       <footer>
@@ -290,7 +302,7 @@ export function App() {
           ? 'Practice mode runs the real contract on a private chain inside this page. Nothing is sent anywhere.'
           : <>Live on Sepolia{client?.address && <>, contract <a href={`${SEPOLIA.explorer}/address/${client.address}`} target="_blank" rel="noreferrer">{client.address.slice(0, 10)}…</a></>}. Test ETH has no value. <button className="plain" onClick={setup}>Set up</button></>}
         {' '}Rupee amounts are labels for the demo.
-        {view.page === 'home' && <> <button className="plain" onClick={() => { scrollTo(0, 0); setOpening(opening + 1) }}>Play the opening again</button></>}
+        {view.page === 'home' && mode === PRACTICE && <> <button className="plain" onClick={() => { scrollTo(0, 0); setOpening(opening + 1) }}>Play the opening again</button></>}
       </footer>
     </>
   )

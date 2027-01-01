@@ -232,8 +232,11 @@ export class Client {
   }
 
   /** Lists an item and buys it. */
-  async openOrder(chipLabel) {
+  async openOrder(chipLabel, { onStep = () => {}, onListed = () => {} } = {}) {
+    onStep('Listing the item')
     const listed = await this.list(chipLabel)
+    onListed(listed.orderId)
+    onStep('Paying into escrow')
     return { orderId: listed.orderId, txs: [listed, await this.buy(listed.orderId)] }
   }
 
