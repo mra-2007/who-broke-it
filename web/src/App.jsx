@@ -214,7 +214,11 @@ export function App() {
     setBusy('Paying into escrow')
     // The payment may already be on its way from before the page was closed.
     const unpaid = async () => Number((await client.reader.getOrder(orderId)).status) === S.Listed
-    if (await unpaid()) await client.buy(orderId).catch(async (e) => { if (await unpaid()) throw e })
+    if (await unpaid()) await client.buy(orderId).catch(async (e) => {
+      // A refusal can come before the block that holds the first payment, so give that block time to arrive.
+      for (let i = 0; i < 10 && await unpaid(); i++) await new Promise((r) => setTimeout(r, 3000))
+      if (await unpaid()) throw e
+    })
     return orderId
   }))
   async function alone(job) {
