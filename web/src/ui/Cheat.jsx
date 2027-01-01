@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { TRICKS, setTheScene, tryTrick } from '../cheat.js'
+import { TRICKS, playFair, setTheScene, tryTrick } from '../cheat.js'
 import { explainError } from '../chain/client.js'
 import { Stage } from './Stage.jsx'
 
@@ -26,6 +26,8 @@ export function Cheat({ start }) {
   const [edits, setEdits] = useState({})
   const [results, setResults] = useState({})
   const [running, setRunning] = useState(null)
+  const [last, setLast] = useState(null)
+  const [honest, setHonest] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -43,6 +45,18 @@ export function Cheat({ start }) {
     try {
       const result = await tryTrick(client, scene, trick)
       setResults((r) => ({ ...r, [trick.id]: result }))
+      setLast(trick)
+    } catch (e) {
+      setError(explainError(e))
+    } finally {
+      setRunning(null)
+    }
+  }
+  const fair = async () => {
+    setRunning('fair')
+    setError(null)
+    try {
+      setHonest(await playFair(client))
     } catch (e) {
       setError(explainError(e))
     } finally {
@@ -51,12 +65,12 @@ export function Cheat({ start }) {
   }
   const done = TRICKS.filter((t) => results[t.id])
   const held = done.filter((t) => results[t.id].refused && results[t.id].unchanged).length
-  const latest = done.length > 0
 
   return (
     <div className="page cheat">
       <Stage title="Try to cheat" at={1} bad={[1]} mode="broken">
         <p className="say">You run the company now. A parcel was crushed in your warehouse and you would like someone else to pay.</p>
+        <p className="say aim"><b>The contract should block you every time.</b> A block is not an error. It means the protection works. You don't need to set anything up.</p>
       </Stage>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="versus">
@@ -75,10 +89,10 @@ export function Cheat({ start }) {
           <p className="small">The real contract, on a practice chain inside this page.</p>
           <div className="gate" key={done.length} role="status">
             {!scene ? <p>{error ? 'It could not start.' : 'Setting up two real orders…'}</p>
-              : running ? <p>Sending your transaction…</p>
-                : latest ? <b>Refused</b> : <p>Pick a trick below.</p>}
+              : running ? <p>{running === 'fair' ? 'Sending an honest handover…' : 'Sending your transaction…'}</p>
+                : last ? <div><b>{results[last.id].refused ? 'Cheat blocked' : 'It worked'}</b><p>{results[last.id].refused ? `“${last.title}” failed, so the money is safe.` : 'The contract let it through.'}</p></div> : <p>Pick a trick below and see if you can get through.</p>}
           </div>
-          <p className="tally">{done.length ? `${held} of ${done.length} tricks refused. No record or balance changed.` : 'It checks every signature and every balance.'}</p>
+          <p className="tally">{done.length ? `${held} of ${done.length} tricks blocked. No record or balance changed.` : 'It checks every signature and every balance.'}</p>
         </section>
       </div>
       <ul className="tricks">
@@ -87,12 +101,28 @@ export function Cheat({ start }) {
           return (
             <li key={t.id} data-done={Boolean(r)}>
               <div><h3>{t.title}</h3><p>{t.as}</p></div>
-              {r ? <p className="verdict"><b>{r.refused ? 'Refused.' : 'It worked.'}</b> {r.refused}</p>
+              {r ? <p className="verdict" data-safe={Boolean(r.refused)}><b>{r.refused ? 'Blocked, as it should be' : 'It worked'}</b></p>
                 : <button data-guide="trick" className="go" disabled={!scene || Boolean(running)} onClick={() => go(t)}>{running === t.id ? 'Trying' : 'Try it'}</button>}
+              {r && (
+                <dl className="proof">
+                  <div><dt>What was sent</dt><dd>A real call to <code>{r.sent.method}()</code> from {r.sent.from.slice(0, 6)}…{r.sent.from.slice(-4)}</dd></div>
+                  <div><dt>What was false</dt><dd>{t.lie}</dd></div>
+                  <div><dt>What the contract said</dt><dd>{r.refused ? <><code>{r.rule}</code> {r.refused}</> : 'Accepted'}</dd></div>
+                  <div><dt>Afterwards</dt><dd>{r.unchanged ? 'We read the orders and balances again. Nothing changed.' : 'Something changed.'}</dd></div>
+                </dl>
+              )}
             </li>
           )
         })}
       </ul>
+      <section className="fair">
+        <div>
+          <h2>Does it just say no to everything?</h2>
+          <p>No. Send a handover that the warehouse, the courier and the chip really signed, and the same contract accepts it.</p>
+        </div>
+        {honest?.accepted ? <p role="status"><b>Accepted.</b> The parcel moved to the courier in block {honest.block}.</p>
+          : <button disabled={!scene || Boolean(running)} onClick={fair}>{running === 'fair' ? 'Sending' : 'Send an honest handover'}</button>}
+      </section>
       <section className="powers">
         <h2>Who can do what</h2>
         <dl>{POWERS.map(([who, what]) => <div key={who}><dt>{who}</dt><dd>{what}</dd></div>)}</dl>

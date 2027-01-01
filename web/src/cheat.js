@@ -5,12 +5,13 @@ import { explainError, revertName } from './chain/client.js'
 
 const BOX = { condition: CONDITION.Perfect, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, evidence: ZeroHash }
 
-/** `edit` is what the same trick does to one row of a company's own database. */
+/** `lie` is what is wrong with the transaction. `edit` is what the same trick does to one row of a company's own database. */
 export const TRICKS = [
   {
     id: 'forge',
     title: 'Forge a signature',
     as: 'The warehouse crushed a parcel and signs for the courier too, to pass on the blame.',
+    lie: "The courier's signature was made with the warehouse's key.",
     edit: { row: 'signed', to: 'Courier, 14:02' },
     run: async (c, { parcel }) => {
       const scan = { ...BOX, condition: CONDITION.Damaged }
@@ -23,6 +24,7 @@ export const TRICKS = [
     id: 'edit',
     title: 'Change a signed record',
     as: 'Everyone signed “Perfect”. The warehouse changes it to “Damaged” before it is recorded.',
+    lie: 'The signatures are real, but they belong to “Perfect”. The record now says “Damaged”.',
     edit: { row: 'condition', to: 'Damaged' },
     run: async (c, { parcel }) => {
       const sigs = await c.signHandover({ orderId: parcel, leg: 1, scan: BOX, chip: c.makeChip('cheat:a') })
@@ -33,6 +35,7 @@ export const TRICKS = [
     id: 'close',
     title: 'Close the case early',
     as: 'The company that runs the app closes the order before anyone can complain.',
+    lie: 'It says the time to complain is over. The clock is still running.',
     edit: { row: 'status', to: 'Closed' },
     run: (c, { parcel }) => c.send(c.operator, 'settle', [parcel]),
   },
@@ -40,6 +43,7 @@ export const TRICKS = [
     id: 'bond',
     title: 'Take the deposit back',
     as: 'The warehouse knows it will lose, and pulls out its deposit first.',
+    lie: 'It asks for the whole deposit, while part of it is locked for parcels in progress.',
     edit: { row: 'bond', to: '₹0' },
     run: async (c) => {
       const { address } = c.roles[PARTY.Warehouse]
@@ -51,6 +55,7 @@ export const TRICKS = [
     id: 'pool',
     title: 'Empty the vault',
     as: 'The people who built the app withdraw everybody\'s money.',
+    lie: 'It asks for all the money in the contract. None of it belongs to the sender.',
     edit: { row: 'escrow', to: '₹0' },
     run: async (c) => c.send(c.operator, 'withdraw', [await c.provider.getBalance(c.address)]),
   },
@@ -58,6 +63,7 @@ export const TRICKS = [
     id: 'juror',
     title: 'Fix the verdict',
     as: 'One bribed juror tries to decide a dispute alone.',
+    lie: 'It carries one juror signature. The contract needs two of the three.',
     edit: { row: 'verdict', to: 'Buyer did it' },
     run: async (c, { disputed }) => {
       const { dispute } = await c.loadCase(disputed)
@@ -91,16 +97,35 @@ async function record(client, scene) {
   return JSON.stringify(parts, (k, v) => (k === 'now' ? undefined : typeof v === 'bigint' ? `${v}` : v))
 }
 
+/** Sends the trick and reports what was sent, which rule of the contract stopped it, and if anything changed. */
 export async function tryTrick(client, scene, trick) {
   const before = await record(client, scene)
-  let refused = null // stays null if the trick works
+  let sent = null
+  // The same client, except that it notes the transaction on its way out.
+  const watched = Object.assign(Object.create(client), {
+    send: (who, method, args) => { sent = { from: who.address, method }; return client.send(who, method, args) },
+  })
+  let refused = null, rule = null // both stay null if the trick works
   try {
-    await trick.run(client, scene)
+    await trick.run(watched, scene)
   } catch (error) {
-    if (!revertName(error)) throw error // the contract never got to answer
+    rule = revertName(error)
+    if (!rule) throw error // the contract never got to answer
     refused = trick.id === 'bond' || trick.id === 'pool'
       ? 'That money is locked, or belongs to someone else.'
       : explainError(error)
   }
-  return { refused, unchanged: before === (await record(client, scene)) }
+  return { refused, rule, sent, unchanged: before === (await record(client, scene)) }
+}
+
+/** The same kind of transaction as the forged one, with the real signatures. The contract takes it. */
+export async function playFair(client) {
+  const tag = `cheat:fair:${Date.now()}`
+  await client.prepareCast()
+  const { orderId } = await client.openOrder(tag)
+  const chip = client.makeChip(tag)
+  await client.handover({ orderId, leg: 0, scan: BOX, chip })
+  await client.handover({ orderId, leg: 1, scan: BOX, chip })
+  const order = await client.reader.getOrder(orderId)
+  return { accepted: Number(order.nextLeg) === 2, block: await client.provider.getBlockNumber() }
 }

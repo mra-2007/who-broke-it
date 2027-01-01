@@ -6,7 +6,7 @@ import { sandboxProvider } from '../src/chain/network.js'
 import { NORMAL_WEIGHT, PARTY as P, S } from '../src/domain.js'
 import { JURY, acceptAll, acceptAndKeep, acceptOffer, createOffers, makeOffer, nextTask } from '../src/offers.js'
 import { shareAfter } from '../src/risk.js'
-import { TRICKS, setTheScene, tryTrick } from '../src/cheat.js'
+import { TRICKS, playFair, setTheScene, tryTrick } from '../src/cheat.js'
 
 const BOX = { condition: 0, sealIntact: true, opened: false, weightGrams: NORMAL_WEIGHT, evidence: ZeroHash }
 async function start() {
@@ -61,11 +61,14 @@ test('the contract refuses every trick and nothing changes', async () => {
   const c = await start()
   const scene = await setTheScene(c)
   for (const trick of TRICKS) {
-    const { refused, unchanged } = await tryTrick(c, scene, trick)
+    const { refused, rule, sent, unchanged } = await tryTrick(c, scene, trick)
     assert.ok(refused, trick.id)
+    assert.ok(rule && sent.method && sent.from, trick.id)
     assert.ok(unchanged, trick.id)
-    console.log(trick.id, refused)
+    console.log(trick.id, rule, refused)
   }
+  // Not because it refuses everything.
+  assert.ok((await playFair(c)).accepted)
 })
 
 test('preparing the accounts can be repeated after it stops halfway', async () => {

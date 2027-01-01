@@ -457,16 +457,26 @@ aside .clock b { font-size: 1.3rem; }
 .contract { background: #0c0c0e; }
 .gate { min-height: 230px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: radial-gradient(70% 90% at 50% 100%, rgb(255 226 180 / .12), transparent), #070708; }
 .gate p { color: var(--soft); }
-.contract[data-slam]:not([data-slam='0']) .gate:has(b) { border-color: #7a2a1a; background: radial-gradient(70% 90% at 50% 100%, rgb(255 80 50 / .3), transparent), #070708; animation: flare .9s var(--out); }
-.gate b { font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 560; font-stretch: 118%; letter-spacing: -.02em; color: var(--red); animation: refuse .8s var(--out); }
+.contract[data-slam]:not([data-slam='0']) .gate:has(b) { border-color: #3f5f44; background: radial-gradient(70% 90% at 50% 100%, rgb(147 207 154 / .24), transparent), #070708; animation: flare .9s var(--out); }
+.gate b { font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 560; line-height: 1.1; font-stretch: 118%; letter-spacing: -.02em; color: var(--ok); animation: refuse .8s var(--out); }
+.gate > div { display: grid; gap: 10px; text-align: center; padding: 20px; }
 @keyframes refuse { from { transform: scale(1.35); opacity: 0; filter: blur(10px); } }
-@keyframes flare { from { box-shadow: 0 0 90px rgb(255 70 40 / .7); } }
+@keyframes flare { from { box-shadow: 0 0 90px rgb(147 207 154 / .5); } }
 .tally { font-weight: 550; }
 .tricks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 14px; }
 .tricks li { display: grid; grid-template-columns: 1fr minmax(110px, auto); gap: 10px 24px; align-items: center; padding: 22px 26px; }
 .tricks li p { color: var(--soft); }
 .tricks .verdict { max-width: 220px; font-size: 15px; animation: rise .5s var(--out); }
 .tricks .verdict b { color: var(--red); display: block; font-weight: 580; }
+.tricks .verdict[data-safe='true'] b { color: var(--ok); }
+.aim b { color: var(--ink); }
+.proof { grid-column: 1 / -1; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 15px; animation: rise .5s var(--out); }
+.proof > div { display: grid; grid-template-columns: 165px 1fr; gap: 2px 16px; }
+.proof dd { font-weight: 450; }
+.proof code { color: var(--tape); }
+.fair { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; border-block: 1px solid var(--line); padding: 28px 0; }
+.fair > div { display: grid; gap: 8px; }
+.fair > p b { color: var(--ok); }
 .powers { display: grid; gap: 18px; }
 .powers > p { color: var(--soft); }
 .powers dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 24px; padding: 17px 0; border-bottom: 1px solid var(--line); }
@@ -562,6 +572,10 @@ aside .clock b { font-size: 1.3rem; }
   .drift { left: 0; top: -1.4em; padding: 0; }
   .risk { align-items: start; flex-direction: column; gap: 8px; }
   .how li { grid-template-columns: 44px 1fr; }
+  .proof > div { grid-template-columns: 1fr; }
+  .tricks li { grid-template-columns: 1fr; }
+  .tricks .verdict { max-width: none; }
+  .tricks .go { justify-self: start; }
   .tricks li { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }

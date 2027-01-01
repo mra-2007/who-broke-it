@@ -10,7 +10,7 @@ export const PAGES = {
   jury: ['You are the jury', 'You are needed only when the signatures cannot settle who broke it. Look at the photos, then decide.'],
   case: ['One order, start to end', 'You see who had the parcel, what each one signed, and who pays.'],
   item: ['The life of one item', 'Its chip, its worst recorded condition and its past orders.'],
-  cheat: ['Attack the system', 'You play a dishonest company. Each button sends a real attack to the contract.'],
+  cheat: ['Attack the system', 'You play a dishonest company. Each button sends a real attack, and the contract should block it.'],
   dashboard: ['For the company', 'Losses by courier, warehouse and route. The parcels are made up. Press a bar to see only its parcels.'],
   setup: ['Use the real testnet', 'This is only for showing it on a public blockchain. To learn the app, use Practice at the top.'],
 }
@@ -36,7 +36,7 @@ export const STEPS = {
   elsewhere: ['Nothing waits for you here. Another person has to act on this order.', null],
   empty: ['Nothing is here yet. List a cup as the seller first.', null],
   list: ['Put the cup up for sale.', 'This locks 115% of the price as your deposit. You get it back when the order closes, unless you broke the item.'],
-  trick: ['Pick an attack and press Try it.', 'Watch the left side change and the right side refuse.'],
+  trick: ['Pick an attack and press Try it.', 'The contract should block every attack. A block means the protection works, so nothing is wrong.'],
   signin: ['Set up a test account, or switch to Practice, which needs nothing.', null],
   account: ['Make a test account. It lives only in this browser.', 'Use it for free test ETH only. Never send real money to it.'],
   fund: ['Copy your address, then ask a faucet for free test ETH.', 'Test ETH has no value.'],

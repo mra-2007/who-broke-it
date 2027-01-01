@@ -56,7 +56,7 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
       </section>
       <section className="wide dare">
         <WrittenHeading>Think you can cheat it?</WrittenHeading>
-        <p>Play the company. Forge a signature, drain the vault, bribe a juror. The real contract answers every attempt.</p>
+        <p>Play the company. Forge a signature, drain the vault, bribe a juror. The real contract should block you every time.</p>
         <button className="go big" onClick={cheat}>Try to cheat</button>
       </section>
     </>
