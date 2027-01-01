@@ -102,7 +102,14 @@ export class Client {
     const contract = target.connect(signer)
     try {
       // Room above the estimate, because other people's transactions can change the cost in between.
-      const gasLimit = ((await contract[method].estimateGas(...args, overrides)) * 12n) / 10n
+      const estimate = () => contract[method].estimateGas(...args, overrides)
+      // A public node can be a block behind the transaction that this one builds on, so ask it twice.
+      const gas = await estimate().catch(async (error) => {
+        if (this.sandbox) throw error
+        await new Promise((r) => setTimeout(r, 4000))
+        return estimate()
+      })
+      const gasLimit = (gas * 12n) / 10n
       const tx = await contract[method](...args, { ...overrides, gasLimit })
       const receipt = await tx.wait()
       return { hash: receipt.hash, gasUsed: receipt.gasUsed, receipt }

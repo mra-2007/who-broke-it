@@ -9,6 +9,7 @@ import { CaseView } from './ui/CaseView.jsx'
 import { CodePage } from './ui/CodePage.jsx'
 import { Item } from './ui/Item.jsx'
 import { Cheat } from './ui/Cheat.jsx'
+import { Companies } from './ui/Companies.jsx'
 import { Dashboard } from './ui/Dashboard.jsx'
 import { Guide } from './ui/Guide.jsx'
 import { Home } from './ui/Home.jsx'
@@ -36,7 +37,7 @@ function readLink() {
   if (page === 'order' && orderId) return { mode, view: { page: 'case', orderId } }
   if (page === 'item' && isAddress(value)) return { mode, view: { page: 'item', tag: value } }
   if (ROLES.some((r) => r.id === page)) return { mode, view: { page: 'role', role: page, orderId } }
-  if (['cheat', 'setup', 'dashboard'].includes(page)) return { mode, view: { page } }
+  if (['cheat', 'setup', 'dashboard', 'companies'].includes(page)) return { mode, view: { page } }
   return { mode, view: { page: 'home' } }
 }
 function linkTo(mode, view) {
@@ -201,6 +202,12 @@ export function App() {
   const setup = () => go({ page: 'setup' }, LIVE)
 
   async function begin(story) {
+    // Two starts at once would both count on the same deposits, also from two tabs.
+    if (!navigator.locks) return start(story)
+    await navigator.locks.request(`wbi.start.${client.sandbox ? client.address : LIVE}`, { ifAvailable: true }, (lock) =>
+      lock ? start(story) : setError('A case is already being started in this browser. Wait for that one to open.'))
+  }
+  async function start(story) {
     setError(null)
     try {
       setBusy('Preparing the demo accounts')
@@ -235,7 +242,7 @@ export function App() {
         <nav aria-label="Pages">
           {ROLES.map((r) => <button key={r.id} aria-current={tab(onRole && view.role === r.id)} onClick={() => enter(r.id)}>{r.name}</button>)}
           <button aria-current={tab(view.page === 'cheat')} onClick={() => go({ page: 'cheat' })}>Try to cheat</button>
-          <button aria-current={tab(view.page === 'dashboard')} onClick={() => go({ page: 'dashboard' })}>Dashboard</button>
+          <button aria-current={tab(['dashboard', 'companies'].includes(view.page))} onClick={() => go({ page: 'dashboard' })}>Dashboard</button>
         </nav>
         <div className="tools">
           <div className="net" role="group" aria-label="Network">
@@ -258,10 +265,11 @@ export function App() {
           </div>
         )}
         {view.page === 'home' && (
-          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} dashboard={() => go({ page: 'dashboard' })} setup={setup} opening={opening} onOpened={() => store.set('opened', true)} />
+          <Home mode={mode} ready={Boolean(client) && !busy} orders={orders} hasContract={Boolean(client?.address)} needsSetup={needsSetup} begin={begin} open={open} enter={enter} cheat={() => go({ page: 'cheat' })} dashboard={() => go({ page: 'dashboard' })} companies={() => go({ page: 'companies' })} setup={setup} opening={opening} onOpened={() => store.set('opened', true)} />
         )}
         {view.page === 'cheat' && <Cheat start={startSandbox} />}
-        {view.page === 'dashboard' && <Dashboard client={client} />}
+        {view.page === 'dashboard' && <Dashboard client={client} companies={() => go({ page: 'companies' })} />}
+        {view.page === 'companies' && <Companies start={startSandbox} dashboard={() => go({ page: 'dashboard' })} />}
         {view.page === 'setup' && mode === LIVE && client && (
           <Setup client={client} store={store} reconnect={() => connect(LIVE)} done={home} />
         )}

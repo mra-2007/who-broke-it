@@ -3,7 +3,7 @@ import { formatEther } from 'ethers'
 import { explainError } from '../chain/client.js'
 import { SEPOLIA } from '../chain/network.js'
 import { readEvidence } from '../chain/evidence.js'
-import { CONDITIONS, LEG_NAMES, LEG_TIMEOUT, RETURN_WINDOW, holderAt, PARTIES, PARTY, S, partyName, rupees, seen } from '../domain.js'
+import { CONDITIONS, LEG_NAMES, LEG_TIMEOUT, RETURN_WINDOW, holderAt, PARTIES, PARTY, S, partyName, rupees, wholeRupees, seen } from '../domain.js'
 import { STORIES, stepsDone } from '../stories.js'
 import { Route } from './Route.jsx'
 import { Detective } from './Detective.jsx'
@@ -98,10 +98,12 @@ function Outcome({ order, client, mine, act, busy }) {
   const buyerLoss = kept ? 0n : settled.args.paidByParty[PARTY.Buyer]
   // The price leaves the escrow, and whoever is at fault pays the person who lost.
   const loser = kept ? PARTY.Buyer : PARTY.Seller
+  const payers = paid.filter(({ i }) => i !== PARTY.Buyer && i !== loser)
+  const shown = wholeRupees(payers.map(({ v }) => v))
   const rows = [
     { from: 'Escrow', to: partyName(kept ? PARTY.Seller : PARTY.Buyer), amount: order.price - buyerLoss },
     { from: 'Escrow', to: 'Seller', amount: buyerLoss },
-    ...paid.filter(({ i }) => i !== PARTY.Buyer && i !== loser).map(({ i, v }) => ({ from: `${partyName(i)}'s deposit`, to: partyName(loser), amount: v })),
+    ...payers.map(({ i }, n) => ({ from: `${partyName(i)}'s deposit`, to: partyName(loser), amount: shown[n] })),
   ].filter(({ amount }) => amount > 0n)
   return (
     <section className="panel outcome">

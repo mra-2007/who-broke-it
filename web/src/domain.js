@@ -66,8 +66,20 @@ export const LEG_TIMEOUT = 2 * 24 * 3600
 export const rupees = (wei) => {
   const negative = wei < 0n
   const abs = negative ? -wei : wei
-  const value = Number((abs * BigInt(PRICE_INR)) / PRICE_WEI)
+  const value = Number((abs * BigInt(PRICE_INR) + PRICE_WEI / 2n) / PRICE_WEI)
   return `${negative ? '−' : ''}₹${value.toLocaleString('en-IN')}`
+}
+
+/** Rounds amounts to whole rupees so that the rounded parts still add up to the rounded total. */
+export function wholeRupees(amounts) {
+  const one = PRICE_WEI / BigInt(PRICE_INR)
+  const round = (wei) => ((wei + one / 2n) / one) * one
+  let sum = 0n
+  return amounts.map((wei) => {
+    const before = round(sum)
+    sum += wei
+    return round(sum) - before
+  })
 }
 
 export const NORMAL_WEIGHT = 820 // grams, the demo headphones in their box

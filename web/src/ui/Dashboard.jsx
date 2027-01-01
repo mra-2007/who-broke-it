@@ -8,7 +8,7 @@ const inr = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`
 const ONE = { courier: 'courier', warehouse: 'warehouse', route: 'route' }
 
 /** What a logistics manager would look at: who loses money, where, and what is still open. */
-export function Dashboard({ client }) {
+export function Dashboard({ client, companies }) {
   const [sample] = useState(makeSample)
   const [view, setView] = useState('courier')
   const [chosen, setChosen] = useState(null)
@@ -27,7 +27,7 @@ export function Dashboard({ client }) {
     <div className="page dash">
       <header className="dash-head">
         <h1>Where the money is lost</h1>
-        <p className="say">A dashboard for the company that runs the parcels. Signed handovers show which courier, warehouse or route costs the most.</p>
+        <p className="say">A dashboard for the company that runs the parcels. Signed handovers show which courier, warehouse or route costs the most. <button className="plain" onClick={companies}>Connect your own scanners</button></p>
         <p className="sample"><b>Sample data.</b> These 1,200 parcels are made up. No real company is shown.</p>
       </header>
       <div className="dash-filter">

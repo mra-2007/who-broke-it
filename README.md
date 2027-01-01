@@ -8,7 +8,7 @@ Track 3, Returns and Disputes.
 |---|---|
 | Live app | https://mra-2007.github.io/who-broke-it/ |
 | Contract (Sepolia) | [`0x055E88A66166E5bC40511d442F237a0F7AB8061a`](https://sepolia.etherscan.io/address/0x055E88A66166E5bC40511d442F237a0F7AB8061a) ([deployment transaction](https://sepolia.etherscan.io/tx/0x18169e11e62ef9fae27518dfe335b5a4191c839ae1c6d10d3886f1f772741334), [verified source](https://repo.sourcify.dev/11155111/0x055E88A66166E5bC40511d442F237a0F7AB8061a)) |
-| Real orders on Sepolia | _added with the transaction links before submission_ |
+| Real orders on Sepolia | Two full disputes, [listed below](#real-orders-on-sepolia) |
 | Demo video | _added before submission_ |
 | Project document | [PROJECT.md](docs/PROJECT.md) or [PDF](docs/PROJECT.pdf): problem, solution and architecture |
 
@@ -18,17 +18,26 @@ Track 3, Returns and Disputes.
 |---|---|
 | Who does not trust whom? | The seller, warehouse, courier and buyer. Each one saves money if another is blamed. |
 | Why not a normal database? | Whoever hosts it can change a record, and also holds the money. This contract has no owner and no admin key. |
-| Does it work? | Yes. The contract is deployed on Sepolia, and every case can be played in the browser. 68 contract tests and 31 app tests pass. |
+| Does it work? | Yes. Two full disputes ran on Sepolia, and every case can be played in the browser. 68 contract tests and 33 app tests pass. |
 | How is the item linked to the chain? | Its chip signs every handover, so a copied label fails. The chip is simulated in this prototype. |
 | What is new? | Hidden damage with no clue is shared by track record, from money locked in advance. Careless firms pay more. |
 | What stays private? | Names, photos, notes and serial numbers. The chain gets one salted hash. |
 | What does it cost? | A full return takes about 946,000 gas on a standard chain. Many parcels can share one transaction. Sepolia charges more, and [the details are here](docs/ARCHITECTURE.md#cost). |
-| Could a real network use it? | Not yet. It needs insurers for the deposits, links to courier scanners and an audit. We would start with phones and laptops. |
+| Could a real network use it? | Not yet. It needs insurers for the deposits, ready-made links to courier systems and an audit. We would start with phones and laptops. |
 
 
 Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all. The **Dashboard** page shows what a logistics company would get from the record: loss by courier, warehouse and route, open claims and money at risk. Its parcels are sample data and labelled as such. Only the last section is read from the contract.
 
 The live app opens in **Practice** mode, which runs the real contract on a private chain inside the page. You can try every case with no wallet and no test ETH.
+
+## Real orders on Sepolia
+
+| Case | Result | Key transactions |
+|---|---|---|
+| [Broken inside a sealed box](https://mra-2007.github.io/who-broke-it/#live/order/1) | The jury found real damage and no culprit. The seller, warehouse and courier paid 19.99%, 19.99% and 20.02% of the price, and the buyer got 60% back. The firms were new, so their shares were almost equal. | [delivery](https://sepolia.etherscan.io/tx/0xa28b3669b019f6d718b705fab76303269b0699b1262407b3bc3e67d483f72d47), [report](https://sepolia.etherscan.io/tx/0x274a1e9ea7d45a78b5740f5af81ab0ce1f627a4ba0121451becf6b5fc048443e), [jury drawn](https://sepolia.etherscan.io/tx/0xa8dd3e4d2ed367ab86c297cb77e85b30ea198d3cc44b18a246e325eeeae7b21f), [verdict](https://sepolia.etherscan.io/tx/0x5b475a12cb197e460f912316c17eb1f1d999d124f2b2155c472822c49d569344), [payout](https://sepolia.etherscan.io/tx/0x385fba575542cb8aba1d0e14d7cde8b3f0a961b9a5a81bd9f9a25ae2dc1f47c4) |
+| [A brick in the return](https://mra-2007.github.io/who-broke-it/#live/order/3) | The box was 510 g lighter when the buyer gave it back. The jury found the buyer liable, and the seller kept the full price. | [weight clue](https://sepolia.etherscan.io/tx/0x976926aba3b20598a903b23d6da7d5f0d1686536e090bc1377423a815cac9269), [report](https://sepolia.etherscan.io/tx/0xae68ecff3307e5ff3400fe19d741959f124b4895cf92d0256d485505bb498b22), [jury drawn](https://sepolia.etherscan.io/tx/0xc10ca4575ce757616a70be701861b0c1c903d64a233b0088a6750f0a270f3e89), [verdict](https://sepolia.etherscan.io/tx/0xa57dcf6e58b15ea1c06da7573b68102fbe46ce37564eba1f9b4434ef6ce271e3), [payout](https://sepolia.etherscan.io/tx/0x91cbe8ba786e6205fc071f2a322282991ba5c61954420819e29a016d45fe4c93) |
+
+One person played every role, with test accounts and test ETH.
 
 ## The problem
 
@@ -107,6 +116,10 @@ The seller, warehouse, courier and buyer each gain by changing the record, and t
 Each item carries an NFC chip that holds its own private key, such as the [Arx HaLo](https://arx-docs.vercel.app/HaLo/overview), whose key is designed never to leave the chip. The chip signs every handover, so a copied QR code or cloned label fails. In the app, press **Try it with a copied tag** to see it rejected.
 
 **In this prototype the chip is simulated** by a key in the browser.
+
+### Connecting a company's own software
+
+A company needs no account and no API key from us. It signs scans with its own key, and the contract checks the signature. [`scanner.js`](web/src/examples/scanner.js) is a short working example. **Dashboard**, then **Connect your own scanners**, runs that same file against the contract in the browser, and a test runs it too. No company uses it yet.
 
 ### Couriers who should not hold money
 

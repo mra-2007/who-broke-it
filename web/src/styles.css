@@ -599,3 +599,11 @@ aside .clock b { font-size: 1.3rem; }
 .surprise { border: 1px solid var(--tape); border-radius: 8px; padding: 16px 18px; display: grid; gap: 6px; }
 .surprise b { font-size: 1.12rem; font-weight: 580; }
 .surprise p { color: var(--soft); }
+.companies { display: grid; gap: 48px; }
+.companies > * { min-width: 0; }
+.companies .wide { display: grid; gap: 18px; justify-items: start; }
+.companies .wide > * { max-width: 100%; }
+.companies .how b { font-weight: 580; }
+.companies .panel { width: 100%; display: grid; gap: 14px; }
+.companies pre { width: 100%; max-height: 560px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 20px; line-height: 1.6; }
+.companies .how, .companies .how li { max-width: none; width: 100%; }

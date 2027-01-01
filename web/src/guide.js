@@ -13,6 +13,7 @@ export const PAGES = {
   item: ['The life of one item', 'Its chip, its worst recorded condition and its past orders.'],
   cheat: ['Attack the system', 'You play a dishonest company. Each button sends a real attack, and the contract should block it.'],
   dashboard: ['For the company', 'Losses by courier, warehouse and route. The parcels are made up. Press a bar to see only its parcels.'],
+  companies: ['Connect a company', 'How a warehouse or courier signs scans from its own software. Press Run it here to see the code work.'],
   setup: ['Use the real testnet', 'This is only for showing it on a public blockchain. To learn the app, use Practice at the top.'],
 }
 

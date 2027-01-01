@@ -24,6 +24,8 @@
 
 **Do track records treat a cup and a laptop the same?** Today, yes. They count parcels, not value. Weighing them by value is a next step.
 
+**How would Amazon or a courier connect to this?** They need no API key from us. Each company signs scans with its own key, and its software can send them straight to the contract. Our example code does this and runs in the app. Ready-made connectors for their systems are a next step.
+
 **Who decides which boxes are opened?** Nobody. The hash of a new block picks about one parcel in five each day, and anyone can repeat the draw. The contract does not force the check, but the record shows if it was skipped. In our simulation, checking one handover in five raised what the firm at fault pays from 34% to 48% of hidden damage.
 
 **What about fakes and mixed stock?** Somebody has to open the box and see it. Then the chain records who signed for it and moves the money. Two short practice cases show it.

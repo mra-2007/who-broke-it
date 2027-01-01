@@ -8,7 +8,7 @@ import { ROLES } from '../roles.js'
 
 const STOPS = ['Seller', 'Warehouse', 'Courier', 'Buyer']
 
-export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open, enter, cheat, dashboard, setup, opening, onOpened }) {
+export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open, enter, cheat, dashboard, companies, setup, opening, onOpened }) {
   const stories = STORIES.filter((s) => mode === 'practice' || !s.sandboxOnly)
   return (
     <>
@@ -52,7 +52,7 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
       <section className="wide dare">
         <WrittenHeading>See where a company loses money</WrittenHeading>
         <p>Signed handovers add up. The dashboard shows which courier, warehouse or route costs the most, with sample data.</p>
-        <button className="big" onClick={dashboard}>Open the dashboard</button>
+        <div className="row"><button className="big" onClick={dashboard}>Open the dashboard</button><button className="plain" onClick={companies}>Connect your own scanners</button></div>
       </section>
       <section className="wide dare">
         <WrittenHeading>Think you can cheat it?</WrittenHeading>
