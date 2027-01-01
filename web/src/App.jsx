@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Wallet, isAddress, parseEther } from 'ethers'
+import { Wallet, formatEther, isAddress, parseEther } from 'ethers'
 import { CODE, Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
 import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
@@ -104,6 +104,33 @@ async function seedCourierRecord(client) {
   await client.prepareCast()
 }
 
+/** Says plainly that this is the real testnet, and what to do next. */
+function LiveBar({ client, failed, setup, run }) {
+  const [balance, setBalance] = useState(null)
+  useEffect(() => {
+    setBalance(null)
+    if (!client?.operator) return
+    let on = true
+    const read = () => client.provider.getBalance(client.operator.address).then((b) => on && setBalance(b), () => {})
+    read()
+    const timer = setInterval(read, 15_000)
+    return () => { on = false; clearInterval(timer) }
+  }, [client])
+  const ready = client?.canAct
+  return (
+    <div className="live-bar" role="status">
+      <p><b>You are on the Sepolia testnet.</b>{' '}
+        {failed ? 'It is not answering right now.'
+          : !client ? 'Connecting…'
+            : !ready ? 'This browser has no test account yet, so it can only look.'
+              : balance === null ? 'Your test account is ready.'
+                : balance === 0n ? 'Your test account has no test ETH yet.'
+                  : `Your test account has ${Number(formatEther(balance)).toFixed(4)} test ETH.`}</p>
+      {client && (ready && balance !== 0n ? run && <button onClick={run}>Choose a case to run</button> : setup && <button onClick={setup}>{ready ? 'Get free test ETH' : 'Set up a test account'}</button>)}
+    </div>
+  )
+}
+
 export function App() {
   const [mode, setMode] = useState(() => readLink().mode)
   const [client, setClient] = useState(null)
@@ -158,6 +185,14 @@ export function App() {
     for (const step of [change.ready, change.finished]) step.catch(() => {})
   }
   const home = () => go({ page: 'home' })
+  const cases = () => requestAnimationFrame(() => document.getElementById('cases')?.scrollIntoView())
+  /** The front page looks the same on both networks, so this opens the place where the next step is. */
+  const goLive = () => {
+    if (onRole) return go({ ...view, orderId: null }, LIVE)
+    if (!store.get('operator')) return setup()
+    go({ page: 'home' }, LIVE)
+    setTimeout(cases, calm() ? 0 : 350)
+  }
   const enter = (role, orderId = null) => go({ page: 'role', role, orderId })
   const open = (orderId) => go({ page: 'case', orderId })
   const setup = () => go({ page: 'setup' }, LIVE)
@@ -191,6 +226,7 @@ export function App() {
   const tab = (active) => (active ? 'page' : undefined)
   return (
     <>
+      <div className="head">
       <header className="top">
         <button className="logo" onClick={home}>Who broke it?</button>
         <nav aria-label="Pages">
@@ -200,11 +236,16 @@ export function App() {
         <div className="tools">
           <div className="net" role="group" aria-label="Network">
             <button aria-pressed={mode === PRACTICE} onClick={() => mode === LIVE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, PRACTICE)}>Practice</button>
-            <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && go(onRole ? { ...view, orderId: null } : { page: 'home' }, LIVE)}>Sepolia testnet</button>
+            <button aria-pressed={mode === LIVE} onClick={() => mode === PRACTICE && goLive()}>Sepolia testnet</button>
           </div>
           <Guide page={onRole ? view.role : view.page} seen={store.get('guided')} onSeen={() => store.set('guided', true)} />
         </div>
       </header>
+      {mode === LIVE && (
+        <LiveBar client={client} failed={Boolean(error) && !client} setup={view.page === 'setup' ? null : setup}
+          run={view.page === 'home' ? cases : null} />
+      )}
+      </div>
       <main>
         {(error || busy) && (
           <div className="toast">

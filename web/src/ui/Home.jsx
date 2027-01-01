@@ -27,7 +27,7 @@ export function Home({ mode, ready, orders, needsSetup, hasContract, begin, open
           ))}
         </ul>
       </section>
-      <section className="wide">
+      <section className="wide" id="cases">
         <WrittenHeading>Or watch a case play out</WrittenHeading>
         {needsSetup ? (
           <div className="panel">

@@ -54,7 +54,11 @@ button.plain:hover:not(:disabled) { background: none; text-decoration-color: cur
 :focus-visible, .button:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* ---------- frame */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; padding: 12px var(--pad); background: rgb(7 7 8 / .82); backdrop-filter: blur(14px); border-bottom: 1px solid rgb(255 255 255 / .07); }
+.head { position: sticky; top: 0; z-index: 20; }
+.live-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 8px var(--pad); background: #1b1608; border-bottom: 1px solid rgb(255 194 26 / .35); }
+.live-bar p { margin: 0; font-size: 15px; max-width: none; }
+.live-bar button { min-height: 36px; padding: 6px 14px; font-size: 15px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 6px 24px; padding: 12px var(--pad); background: rgb(7 7 8 / .82); backdrop-filter: blur(14px); border-bottom: 1px solid rgb(255 255 255 / .07); }
 .logo { background: none !important; border: 0; padding: 0; font-weight: 640; font-size: 1.1rem; font-stretch: 114%; white-space: nowrap; }
 .top nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .top nav button { background: none; border: 0; color: var(--soft); padding: 8px 13px; min-height: 40px; font-size: 16px; font-weight: 500; white-space: nowrap; }
@@ -84,6 +88,7 @@ footer { padding: 28px var(--pad) 44px; color: var(--soft); font-size: 15px; bor
 
 /* ---------- front page: one long shot */
 .journey { height: calc(var(--scenes) * 88vh); margin-top: -65px; }
+#cases { scroll-margin-top: -10px; }
 .shot { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
 .shot-canvas, .stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .7s; }
 :is(.shot-canvas, .stage-canvas)[data-ready='true'] { opacity: 1; }
@@ -450,7 +455,7 @@ aside .clock b { font-size: 1.3rem; }
 @keyframes pointed { 50% { box-shadow: 0 0 0 9px rgb(255 194 26 / .35); } }
 
 /* ---------- between pages, and while scrolling */
-.top { view-transition-name: top; }
+.head { view-transition-name: top; }
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root) { animation: leave .2s ease-in both; }
 ::view-transition-new(root) { animation: arrive .45s var(--out) both; }
