@@ -95,6 +95,12 @@ The report holds the model's hash, the similarity, the finding and the boxes. It
 
 **What it cannot do.** It needs photos from a similar angle, can miss small or faint damage, and cannot tell a good fake from the real item.
 
+## Surprise checks
+
+`web/src/surprise.js` works only from public data, so the contract did not change. Every 7,200 blocks (about a day) there is a draw: `keccak256(blockHash, contract, orderId) mod 5 == 0` picks the parcel. Blocks count once they are 3 deep. A pick stays due until a signed scan says that the box was opened, which the contract already stores. The practice chain draws every 250 blocks.
+
+The chain does not force a check, and two people can sign that they opened a box when they did not. A receiver who does that takes on the damage. A block proposer could influence a draw slightly.
+
 ## Security
 
 | Risk | Defence |

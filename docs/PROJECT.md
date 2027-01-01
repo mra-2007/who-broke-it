@@ -55,6 +55,7 @@ The **Try to cheat** page lets you test this. It sends six attacks to the contra
 - **Optional courier account:** `InsuredCourier`. An insurer pays the deposit, and the worker signs with the fingerprint, face or PIN on their own phone.
 - **On the user's device:** the app, the photos and the AI photo check. The AI compares two photos of the item and marks what changed. It is evidence for jurors, and it never decides who pays. It does not judge tape or seals.
 - **Live photo code:** a QR code made from the newest block can be put in a photo. It shows that the photo was taken after that block, unless somebody edited the code in.
+- **Surprise checks:** about once a day, the hash of a new block picks one parcel in five. That box should be opened at the next handover, and the record shows if it was skipped. No company can choose or predict the pick.
 - **Serial numbers:** typed at packing and again when the box is opened. The app says at once if they differ, which helps with fakes and mixed stock.
 - **Privacy:** names, addresses and photos never go on the chain. Only a salted fingerprint of the evidence does. Serial numbers and AI reports stay private in the same way.
 - **Tools:** Solidity, OpenZeppelin, Foundry, React and ethers. Signatures use EIP-712, ERC-1271 and passkeys.

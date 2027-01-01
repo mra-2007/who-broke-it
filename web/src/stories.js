@@ -68,6 +68,19 @@ export const STORIES = [
     ],
   },
   {
+    id: 'surprise',
+    title: 'A surprise check',
+    blurb: 'The chain picks which box must be opened. Nobody can prepare for it.',
+    sandboxOnly: true,
+    steps: [
+      hand('The seller and the warehouse open the box at intake, and the cup is perfect.', { opened: true }, 'Checked at intake, all fine', 'cup.jpg'),
+      { do: 'draws', say: 'The parcel sits in the warehouse. Nobody knows if its box will be opened at the next handover.' },
+      hand('The draw picked this parcel, so the courier and the warehouse open it. The saucer is cracked, and the box looked fine from outside.', { condition: C.Damaged, opened: true }, 'Surprise check, saucer cracked', 'cup-cracked.jpg'),
+      hand('The buyer looks at the crack, takes the cup anyway and gets money back.', { condition: C.Damaged, opened: true }, 'Opened at the door, buyer accepts the crack'),
+      { do: 'settle', by: P.Buyer, say: 'The check caught it with only one suspect, so there is no dispute and no jury. Close the order.' },
+    ],
+  },
+  {
     id: 'vanish',
     title: 'The parcel vanishes',
     blurb: 'The courier has it, then nobody does. No one files a claim.',

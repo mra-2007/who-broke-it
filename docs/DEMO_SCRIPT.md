@@ -17,8 +17,9 @@ One parcel, one question: who pays? Record the browser at 1280 by 800 or larger.
 | 2:02 | Front page, **No clue? Careless firms pay more**. Drag the courier's slider up | "With a track record it changes. A firm that breaks more parcels pays more of every loss that nobody can explain. That is our main idea." |
 | 2:20 | **Try to cheat**. Press two tricks, then **Send an honest handover** | "Now I run the company. In my own database I can edit anything. The contract blocks a forged signature, and it will not give the deposit back. An honest handover goes straight through." |
 | 2:45 | **Practice**, **A brick in the return** | "It protects sellers too. This buyer sends back a brick. The box is 510 grams lighter at the buyer's door, so the buyer pays." |
-| 3:05 | The diagram in docs/ARCHITECTURE.md | "One contract holds the deposits, the jury, the track records and the item histories. It has no owner and no admin key. Photos and the AI stay on the device, and only a salted hash goes on the chain." |
-| 3:30 | Limits in docs/PROJECT.md | "It has limits. Jurors can be bribed, and an honest firm can pay a share when there is no clue. We chose that over inventing a culprit." |
-| 3:45 | Front page | "When a parcel breaks, no company should be the judge of its own warehouse." |
+| 3:05 | **Practice**, **A surprise check**. Press **Run the draws** and show the yellow box | "Firms could hide damage if they knew which boxes get opened. So a new block picks them. No company can choose or predict it, and a skipped check stays on the record." |
+| 3:25 | The diagram in docs/ARCHITECTURE.md | "One contract holds the deposits, the jury, the track records and the item histories. It has no owner and no admin key. Photos and the AI stay on the device, and only a salted hash goes on the chain." |
+| 3:50 | Limits in docs/PROJECT.md | "It has limits. Jurors can be bribed, and an honest firm can pay a share when there is no clue. We chose that over inventing a culprit." |
+| 4:05 | Front page | "When a parcel breaks, no company should be the judge of its own warehouse." |
 
 Leave out the dashboard, the fingerprint and the other practice cases, or show each for two or three seconds. Judges can find them in the app.

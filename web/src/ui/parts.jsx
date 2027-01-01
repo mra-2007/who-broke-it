@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { photoWarning, readCode } from '../ai/photoCheck.js'
 import { keptPhotos, readEvidence, saveEvidence, shrinkPhoto } from '../chain/evidence.js'
 import { CONDITIONS, PARTIES, ROUTE, partyName, rupees, seen } from '../domain.js'
-import { checkCode, codeText, drawCode, plainSerial } from '../liveCode.js'
+import { MAX_AGE, checkCode, codeText, drawCode, plainSerial } from '../liveCode.js'
+import { ONE_IN, surpriseChecks } from '../surprise.js'
 import { shareAfter } from '../risk.js'
 import { QrCode } from './Item.jsx'
 import { Scribble, Tick } from './motion.jsx'
@@ -71,11 +72,35 @@ export function Payday({ order, opened }) {
 }
 
 /** Everything one side records about the parcel. */
+/** Which handovers of an order had a surprise check, and if one is due now. */
+export function useSurprise(client, order) {
+  const [checks, setChecks] = useState({ done: [], due: null })
+  useEffect(() => {
+    let on = true
+    surpriseChecks(client, order).then((c) => on && setChecks(c), () => {})
+    return () => { on = false }
+  }, [client, order])
+  return checks
+}
+
+/** Shown before both people sign. */
+function SurpriseDue({ client, order, opened }) {
+  const { due } = useSurprise(client, order)
+  if (due === null) return null
+  return (
+    <div className="surprise" role="status">
+      <b>Surprise check: open this box together</b>
+      <p>Block {due} picked this parcel. Each draw picks one in {ONE_IN}, and no company can choose or know it in advance. {opened ? 'You ticked that the box was opened, so the check will be on record.' : 'If you sign without opening it, the record shows that the check was skipped.'}</p>
+    </div>
+  )
+}
+
 export function ScanForm({ order, leg, scan, onChange, evidence, legend }) {
   const set = (patch) => onChange({ ...scan, ...patch })
   const giver = partyName(ROUTE[leg][0]).toLowerCase()
   return (
     <>
+      <SurpriseDue client={evidence.client} order={order} opened={scan.opened} />
       <Conditions legend={legend} value={scan.condition} min={order.condition} onChange={(condition) => set({ condition })} />
       <div className="checks">
         <label><input type="checkbox" checked={scan.sealIntact} onChange={(e) => set({ sealIntact: e.target.checked })} /> Seal is whole</label>
@@ -219,7 +244,12 @@ const CODE_PROBLEMS = {
   fake: 'The code in this photo does not match the chain, so the time is not proven.',
   old: 'The code in this photo is more than 30 minutes old. Take a new photo to prove the time.',
 }
+const day = (seconds) => new Date(seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+const gap = (s) => (s < 90 ? `${Math.max(0, s)} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`)
 const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+
+/** On a public chain the newest block can still be replaced, which would make an honest code look fake. */
+const newBlock = async (client) => client.provider.getBlock(client.sandbox ? 'latest' : (await client.provider.getBlockNumber()) - 2)
 
 /** The newest code for one step of an order. It changes with every block. */
 export function useLiveCode(client, orderId, leg, on = true) {
@@ -227,7 +257,7 @@ export function useLiveCode(client, orderId, leg, on = true) {
   useEffect(() => {
     if (!on) return
     let live = true
-    const read = () => client.provider.getBlock('latest').then((block) => live && setText(codeText({ address: client.address, orderId, leg, block })), () => {})
+    const read = () => newBlock(client).then((block) => live && setText(codeText({ address: client.address, orderId, leg, block })), () => {})
     read()
     const timer = setInterval(read, 12_000)
     return () => { live = false; clearInterval(timer) }
@@ -253,7 +283,7 @@ function LiveCode({ evidence: e }) {
           </figcaption>
         </figure>
       )}
-      {e.live?.time && <p className="match" role="status"><b>Live code found.</b> It was made at {clock(e.live.time)}, so the photo was taken after that, unless somebody edited the code in.{e.live.simulated && ' Here we drew it onto a sample photo.'}</p>}
+      {e.live?.time && <p className="match" role="status"><b>Live code found.</b> It was made at {clock(e.live.time)}, so the photo was taken after that, unless somebody edited the code in.{e.live.simulated && ' Here we drew it onto a sample photo.'} The AI does not compare the part of the item behind the code.</p>}
       {open && e.live?.problem && <p className="warn" role="alert">{CODE_PROBLEMS[e.live.problem]}</p>}
     </div>
   )
@@ -274,9 +304,12 @@ export function Freshness({ client, order, event, leg, proof }) {
     return () => { on = false }
   }, [client, order.id, event, leg, proof])
   if (!result) return null
-  return result.problem
-    ? <span className="warn">The time of this photo is not proven.</span>
-    : <span className="match"><b>Live code checked.</b> Made at {clock(result.from)}, and the photo was locked on the chain at {clock(result.to)}.</span>
+  if (result.problem) return <span className="warn">The time of this photo is not proven.</span>
+  const wait = result.to - result.from
+  const times = `Made on ${day(result.from)} at ${clock(result.from)}, and the photo was locked on the chain ${gap(wait)} later.`
+  return wait > MAX_AGE
+    ? <span className="warn"><b>This code was already old.</b> {times} The photo may not show the item at this step.</span>
+    : <span className="match"><b>Live code checked.</b> {times}</span>
 }
 
 /** Draws a card with the code onto a sample photo. */

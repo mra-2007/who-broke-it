@@ -596,3 +596,6 @@ aside .clock b { font-size: 1.3rem; }
   .tricks li { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }
+.surprise { border: 1px solid var(--tape); border-radius: 8px; padding: 16px 18px; display: grid; gap: 6px; }
+.surprise b { font-size: 1.12rem; font-weight: 580; }
+.surprise p { color: var(--soft); }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { id as hashText } from 'ethers'
 import { JUROR_NAMES } from '../chain/client.js'
+import { ONE_IN, waitForPick } from '../surprise.js'
 import { Reel } from './motion.jsx'
 import { Claim } from './Claim.jsx'
 import { Conditions, Evidence, Risk, ScanForm, Signatures, useEvidence } from './parts.jsx'
@@ -9,7 +10,7 @@ import {
 } from '../domain.js'
 
 const PROBLEMS = ['Damaged', 'Swapped for something else', 'Fake', 'Another seller\'s stock']
-const TAB_NAMES = { handover: 'Hand over', dispute: 'Report a problem', settle: 'Close the order', skip: 'Skip time' }
+const TAB_NAMES = { handover: 'Hand over', dispute: 'Report a problem', settle: 'Close the order', skip: 'Skip time', draws: 'Keep the parcel moving' }
 
 /** Three seats. Names run past while the draw is on its way, then stop on the jurors. */
 function Seats({ pool, drawn, spinning = false }) {
@@ -36,6 +37,7 @@ export function Desk({ order, step, client, chip, act, busy, onSkip }) {
     !expired && 'dispute',
     (status === S.Delivered || status === S.Returned || expired) && 'settle',
     client.sandbox && !expired && 'skip',
+    client.sandbox && step?.do === 'draws' && 'draws',
   ].filter(Boolean)
   const [tab, setTab] = useState(tabs.includes(step?.do) ? step.do : tabs[0])
   const shared = { order, step: step?.do === tab ? step : null, client, chip, act, busy }
@@ -53,6 +55,7 @@ export function Desk({ order, step, client, chip, act, busy, onSkip }) {
       {tab === 'dispute' && <Report {...shared} />}
       {tab === 'settle' && <Settle {...shared} expired={expired} />}
       {tab === 'skip' && <Skip {...shared} onSkip={onSkip} />}
+      {tab === 'draws' && <Draws {...shared} onSkip={onSkip} />}
     </section>
   )
 }
@@ -138,6 +141,16 @@ function Skip({ order, client, act, busy, onSkip }) {
       <h2>Let the clock run out</h2>
       <p>The {partyName(holderAt(order.nextLeg)).toLowerCase()} has the item. This jumps ahead {days} days, which only the practice chain can do.</p>
       <button data-guide="skip" className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Skipping ahead', () => client.sandbox.skipTime(days * 86400))) onSkip() }}>{busy ?? `Skip ${days} days`}</button>
+    </>
+  )
+}
+
+function Draws({ order, client, act, busy, onSkip }) {
+  return (
+    <>
+      <h2>Wait for the surprise draw</h2>
+      <p>On a public chain there is one draw a day, and it picks one parcel in {ONE_IN}. Most parcels are never picked. This practice chain runs ahead until yours is.</p>
+      <button data-guide="skip" className="go" disabled={Boolean(busy)} onClick={async () => { if (await act('Drawing from new blocks', () => waitForPick(client, order))) onSkip() }}>{busy ?? 'Run the draws'}</button>
     </>
   )
 }

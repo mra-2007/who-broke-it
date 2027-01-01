@@ -3,7 +3,7 @@
 // handover gives the latest possible time. It does not stop somebody who edits the code into a picture.
 import qrcode from 'qrcode-generator'
 
-const MAX_AGE = 30 * 60 // seconds
+export const MAX_AGE = 30 * 60 // seconds
 
 /** Capitals and digits only, which keeps the QR code small. */
 export const codeText = ({ address, orderId, leg, block }) =>

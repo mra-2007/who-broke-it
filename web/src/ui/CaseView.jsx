@@ -10,7 +10,7 @@ import { Detective } from './Detective.jsx'
 import { CaseFile } from './CaseFile.jsx'
 import { Claim } from './Claim.jsx'
 import { Desk } from './Desk.jsx'
-import { Count, Freshness } from './parts.jsx'
+import { Count, Freshness, useSurprise } from './parts.jsx'
 import { Clock, Payments } from './motion.jsx'
 import { ItemLabel } from './Item.jsx'
 
@@ -48,7 +48,9 @@ export function CaseView({ client, orderId, story: storyId, chip, back }) {
   if (!order) return <div className="page"><p className={error ? 'error' : 'busy'} role="status">{error ?? 'Reading the order from the chain…'}</p></div>
 
   const story = STORIES.find((s) => s.id === storyId)
-  const done = stepsDone(order.history, skipped)
+  // After a page reload, a second handover shows that the draws were already done.
+  const drawn = storyId === 'surprise' && order.history.filter((e) => e.name === 'HandedOver').length > 1
+  const done = stepsDone(order.history, skipped || drawn)
   const step = story?.steps[done] ?? null
   const mine = client.canAct && client.roles[PARTY.Seller].address === order.seller && chip
   return (
@@ -232,6 +234,7 @@ const describe = {
 }
 
 function Log({ client, order, live }) {
+  const { done: checks } = useSurprise(client, order)
   let done = 0 // handovers so far
   return (
     <section className="log">
@@ -240,11 +243,13 @@ function Log({ client, order, live }) {
         {order.history.map((e, i) => {
           const proof = e.name === 'HandedOver' ? readEvidence(e.args.scan.evidence) : e.name === 'DisputeOpened' ? readEvidence(e.args.evidence) : null
           const leg = e.name === 'HandedOver' ? done++ : done
+          const check = e.name === 'HandedOver' && checks[leg]
           return (
             <li key={i} data-kind={e.name}>
               <span>{describe[e.name]?.(e.args) ?? e.name}</span>
               {proof?.note && <span className="proof">{proof.photo && <img src={proof.photo} alt="Evidence" />}“{proof.note}” {proof.matches ? '(on this device, matches the chain)' : '(does not match the chain)'}</span>}
               {proof?.live && proof.matches && <Freshness client={client} order={order} event={e} leg={leg} proof={proof} />}
+              {check && <span className={check.opened ? 'match' : 'warn'}><b>{check.opened ? 'Surprise check done.' : 'Surprise check skipped.'}</b> Block {check.block} had picked this parcel, and the box was {check.opened ? 'opened' : 'not opened'}.</span>}
               {live && <a href={`${SEPOLIA.explorer}/tx/${e.hash}`} target="_blank" rel="noreferrer">Transaction</a>}
             </li>
           )

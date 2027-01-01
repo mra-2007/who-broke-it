@@ -18,7 +18,7 @@ Track 3, Returns and Disputes.
 |---|---|
 | Who does not trust whom? | The seller, warehouse, courier and buyer. Each one saves money if another is blamed. |
 | Why not a normal database? | Whoever hosts it can change a record, and also holds the money. This contract has no owner and no admin key. |
-| Does it work? | Yes. The contract is deployed on Sepolia, and every case can be played in the browser. 68 contract tests and 28 app tests pass. |
+| Does it work? | Yes. The contract is deployed on Sepolia, and every case can be played in the browser. 68 contract tests and 31 app tests pass. |
 | How is the item linked to the chain? | Its chip signs every handover, so a copied label fails. The chip is simulated in this prototype. |
 | What is new? | Hidden damage with no clue is shared by track record, from money locked in advance. Careless firms pay more. |
 | What stays private? | Names, photos, notes and serial numbers. The chain gets one salted hash. |
@@ -81,6 +81,12 @@ Press **Prove this photo is new** in any photo step. The app shows a QR code mad
 When the photo is added, the app reads the code and checks it against the chain. The code and the photo are part of the evidence hash that everyone signs. So the code gives the earliest time of the photo, and the block that records the handover gives the latest. If no code can be read, the app says that the time is not proven.
 
 This does not stop somebody who edits a fresh code into an old picture. They would have to do that within minutes, and then sign for it.
+
+### Surprise checks that no company can choose
+
+Opening every box costs time, and letting a company choose which boxes to open invites cheating. So the chain picks. About once a day, the hash of a new block picks one parcel in five among those on the way, and the app asks for that box to be opened at the next handover. Nobody knows the block in advance, and a pick stays due until the box is opened, so waiting does not help. Anybody can repeat the draw later.
+
+In our simulation of 300 orders, checking one handover in five raised the share of hidden damage paid by the firm that caused it from 34% to 48%. The contract does not force a check. The record shows whether it was done or skipped. To see one, open the practice case **A surprise check**.
 
 ### Why the split matters
 
