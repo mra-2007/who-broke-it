@@ -19,7 +19,11 @@ export function Live({ client, book, busy, begin, resume, open, enter, setup, pr
     if (!client?.canAct || busy) return
     let on = true
     client.provider.getBalance(client.operator.address).then((b) => on && setBalance(b), () => {})
-    client.listOrders(20).then((all) => on && setMine(all.filter((o) => book.recall(o.id)?.chip)), () => {})
+    client.listOrders(20).then((all) => {
+      if (!on) return
+      book.find(all)
+      setMine(all.filter((o) => book.recall(o.id)?.chip))
+    }, () => {})
     return () => { on = false }
   }, [client, book, busy])
 

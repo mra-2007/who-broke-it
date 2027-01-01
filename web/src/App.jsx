@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Wallet, formatEther, isAddress, parseEther } from 'ethers'
 import { CODE, Client, explainError } from './chain/client.js'
 import { SEPOLIA, sandboxProvider, sepoliaProvider } from './chain/network.js'
-import { CONDITION, NORMAL_WEIGHT, PARTY } from './domain.js'
+import { CONDITION, NORMAL_WEIGHT, PARTY, S } from './domain.js'
 import { saveEvidence } from './chain/evidence.js'
 import { CaseView } from './ui/CaseView.jsx'
 import { CodePage } from './ui/CodePage.jsx'
@@ -59,6 +59,8 @@ function openBook(client) {
       couriers: { save: () => {} },
       recall: (id) => memory[id] ?? null,
       remember: (id, entry) => { memory[id] = entry },
+      expect: () => {},
+      find: () => {},
       offers: createOffers({ get: (k) => memory[k], set: (k, v) => { memory[k] = v } }),
     }
   }
@@ -68,6 +70,13 @@ function openBook(client) {
     couriers: { save: (list) => store.set(`couriers.${client.address}`, list) },
     recall: (id) => store.get('cases.live')?.[at(id)] ?? null,
     remember: (id, entry) => store.set('cases.live', { ...store.get('cases.live'), [at(id)]: entry }),
+    expect: (entry) => store.set(`expected.${client.address}`, entry),
+    /** Recognises an order by its chip, if the page closed before the order had a number. */
+    find(orders) {
+      const entry = store.get(`expected.${client.address}`)
+      const order = entry && orders.find((o) => o.tag === client.makeChip(entry.chip).address)
+      if (order && !this.recall(order.id)) this.remember(order.id, entry)
+    },
     offers: createOffers({ get: (k) => store.get(`${k}.${client.address}`), set: (k, v) => store.set(`${k}.${client.address}`, v) }),
   }
 }
@@ -203,7 +212,9 @@ export function App() {
   /** Pays for an order that was listed, if the page was closed before the buyer paid. */
   const resume = (orderId) => alone(() => openCase(async () => {
     setBusy('Paying into escrow')
-    await client.buy(orderId)
+    // The payment may already be on its way from before the page was closed.
+    const unpaid = async () => Number((await client.reader.getOrder(orderId)).status) === S.Listed
+    if (await unpaid()) await client.buy(orderId).catch(async (e) => { if (await unpaid()) throw e })
     return orderId
   }))
   async function alone(job) {
@@ -235,6 +246,7 @@ export function App() {
     }
     const chip = `${story.id}:${Date.now()}`
     // The chain does not know about stories, so this browser remembers which one it is.
+    book.expect({ story: story.id, chip }) // in case the page closes before the listing is confirmed
     const { orderId } = await client.openOrder(chip, { onStep: setBusy, onListed: (id) => book.remember(id, { story: story.id, chip }) })
     return orderId
   })
