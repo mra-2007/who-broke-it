@@ -93,6 +93,8 @@ The report holds the model's hash, the similarity, the finding and the boxes. It
 
 **What we measured.** On one sample photo, nine simulated re-takes (moved, turned, relit, noisy) had a peak change score of at most 0.13. Eight versions with drawn-on cracks and chips scored 0.26 or more. The limit is set at 0.17. Two different items scored 0.31 and 0.46 similarity, against at least 0.96 for the same item re-taken. This is a small test with drawn damage, not an accuracy figure.
 
+**What matters most is the angle.** We also tried it on frames from real phone videos of undamaged objects. At almost the same angle it rarely marked a change. After a small movement of the camera it wrongly marked one in about a third of them. So the app shows the earlier photo to match, and says to take the photo again if the angle differs.
+
 **What it cannot do.** It needs photos from a similar angle, can miss small or faint damage, and cannot tell a good fake from the real item.
 
 ## Surprise checks

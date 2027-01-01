@@ -649,3 +649,4 @@ aside .clock b { font-size: 1.3rem; }
   .next-bar p { font-size: 14.5px; line-height: 1.4; }
 }
 .setup details { display: grid; } .setup summary { cursor: pointer; color: var(--soft); padding: 6px 0; } .setup details[open] { gap: 10px; }
+.evidence .earlier { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center; } .earlier img { width: 130px; aspect-ratio: 1; object-fit: cover; border-radius: 8px; flex: none; } .earlier figcaption { font-size: 15px; line-height: 1.45; color: var(--soft); } .earlier b { color: var(--ink); font-weight: 580; }

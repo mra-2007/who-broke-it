@@ -189,6 +189,9 @@ export function Evidence({ evidence: e, inside = true }) {
   return (
     <div className="evidence">
       <label>Note<input value={e.note} onChange={(ev) => e.setNote(ev.target.value)} /></label>
+      {inside && e.earlier && !e.photo && (
+        <figure className="earlier"><img src={e.earlier.photo} alt="Earlier photo of this item" /><figcaption><b>Match this photo.</b> Same side, same distance, same light. A different angle can look like damage.</figcaption></figure>
+      )}
       <label>{e.sample ? 'Use your own photo' : 'Photo'}<input type="file" accept="image/*" onChange={(ev) => ev.target.files[0] && e.read(ev.target.files[0])} /></label>
       {e.comparing ? <PhotoCheck before={e.earlier.photo} after={e.photo} onReport={e.setReport} /> : e.photo && <img src={e.photo} alt="Your evidence" />}
       {!e.sample && !e.photo && (

@@ -48,7 +48,7 @@
 
 **Can the AI and the contract disagree about who is a suspect?** Yes. The detective reads photos, and the contract trusts only signed scans. If a photo clears somebody whom the contract still counts, the jury can see it and name the person responsible.
 
-**How accurate is the AI?** We tested it on one sample photo with drawn damage, so we do not claim an accuracy figure. It is good at "this is a different item" and weaker on small cracks.
+**How accurate is the AI?** We do not claim an accuracy figure. It is good at "this is a different item". It often misses small damage, and a different camera angle can look like damage. So the app shows the earlier photo to match, and people decide.
 
 **What does the AI cost?** Nothing per check. It is a 3.3 MB download that runs on the user's device.
 

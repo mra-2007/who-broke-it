@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { checkPhotos } from '../ai/photoCheck.js'
 import { agrees } from '../ai/inspect-rules.js'
 
+const CAUTION = {
+  changed: 'If the angle is different, take the photo again before you rely on this.',
+  same: 'Small damage can be missed.',
+}
+
 export const FINDINGS = {
   different: ['Looks like a different item', true],
   changed: ['The same item, with marks that were not there before', true],
@@ -57,6 +62,7 @@ export function PhotoCheck({ before, after, saved = null, onReport }) {
       <div role="status">
         <strong>AI photo check</strong>
         {error ? <p>The check failed: {error} You can carry on without it.</p> : <p data-bad={bad}>{text}</p>}
+        {CAUTION[report?.finding] && <p>{CAUTION[report.finding]}</p>}
         {report && <p>{Math.round(report.similarity * 100)}% alike. This is evidence for the jury. It never decides who pays.</p>}
         {saved && state !== 'running' && state !== 'confirmed' && <button type="button" className="plain" onClick={again}>Run the check again</button>}
         {state === 'running' && report && <p>Checking again…</p>}
