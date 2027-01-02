@@ -13,6 +13,8 @@
 
 ## 1. The problem
 
+In 2025, India's National Consumer Helpline received 60,969 complaints about defective or damaged products bought online, 75,426 about wrong products, and 61,056 about replacements or refunds that were not given. ([Inc42, from a government reply in the Lok Sabha](https://inc42.com/buzz/5-1-lakh-complaints-filed-against-ecommerce-platforms-in-2025-govt/))
+
 A phone leaves a seller in perfect condition. It passes through a warehouse and a courier. The box arrives whole, the seal is whole, and the phone inside is broken. Every person signed "looks fine", and every one of them was honest about what they could see. Who pays?
 
 Today a company with a stake in the answer usually decides.

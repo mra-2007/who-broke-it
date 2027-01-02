@@ -147,7 +147,7 @@ A disputed order adds a report, a jury draw (about 184,000) and a verdict.
 - *Signed receipts kept off the chain* would be the next saving. We store every handover so that nobody has to keep a receipt safe or show it in time.
 - *Signatures, photos and AI checks cost nothing,* because they never go on the chain.
 
-At 0.01 gwei on a layer 2 and an ETH price of $3,000 (both assumptions), 946,000 gas costs about $0.03, before the layer 2's data fee. A van-load of handovers can share one transaction, because `handover` does not care who sends it. The practice chain has no Multicall3, so there the app uses a small stand-in with the same interface.
+At 0.01 to 0.1 gwei on a layer 2 and an ETH price of $2,300 (both assumptions), 946,000 gas costs about $0.02 to $0.22, or roughly ₹2 to ₹20, before the layer 2's data fee. One guide calls [0.1 gwei typical on Base](https://openliquid.io/blog/base-chain-gas-fees-explained/). A van-load of handovers can share one transaction, because `handover` does not care who sends it. The practice chain has no Multicall3, so there the app uses a small stand-in with the same interface.
 
 On Ethereum mainnet this would cost too much for ordinary parcels. The prototype is on Sepolia, and a real launch would use a layer 2 and a stablecoin.
 

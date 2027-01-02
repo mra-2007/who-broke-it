@@ -1,6 +1,10 @@
 # Who broke it?
 
+[![Tests](https://github.com/mra-2007/who-broke-it/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mra-2007/who-broke-it/actions/workflows/ci.yml)
+
 **An escrow that follows a parcel through every pair of hands, works out who should pay, and pays from money that was already locked.**
+
+[![The front page of the app: a sealed parcel on a conveyor belt](docs/images/home.jpg)](https://mra-2007.github.io/who-broke-it/)
 
 Track 3, Returns and Disputes.
 
@@ -22,8 +26,8 @@ Track 3, Returns and Disputes.
 | How is the item linked to the chain? | Its chip signs every handover, so a copied label fails. The chip is simulated in this prototype. |
 | What is new? | Hidden damage with no clue is shared by track record, from money locked in advance. Careless firms pay more. |
 | What stays private? | Names, photos, notes and serial numbers. The chain gets one salted hash. |
-| What does it cost? | A full return takes about 946,000 gas on a standard chain. Many parcels can share one transaction. Sepolia charges more, and [the details are here](docs/ARCHITECTURE.md#cost). |
-| Could a real network use it? | Not yet. It needs insurers for the deposits, ready-made links to courier systems and an audit. We would start with phones and laptops. |
+| What does it cost? | A full return takes about 946,000 gas on a standard chain. That is roughly ₹2 to ₹20 on a low-fee network, if gas costs 0.01 to 0.1 gwei and ETH costs $2,300, before data fees. Many parcels can share one transaction. Sepolia charges more, and [the details are here](docs/ARCHITECTURE.md#cost). |
+| Could a real network use it? | As a pilot, yes, once it is audited: one phone or laptop seller, one courier, and one insurer who posts the deposits. A company signs scans with its own key, and [example code](web/src/examples/scanner.js) already runs. No company uses it yet, and ready-made links to courier systems come later. |
 
 
 Each role (seller, warehouse, courier, buyer, jury) has its own page, and its key is the sign-in. One side signs what it sees, and the other side signs the same scan or answers with a different one. In this demo one browser holds every role's key. A built-in guide shows a new user what to do next and what it means for their money. The **Try to cheat** page sends six attacks to the real contract, which refuses them all. The **Dashboard** page shows what a logistics company would get from the record: loss by courier, warehouse and route, open claims and money at risk. Its parcels are sample data and labelled as such. Only the last section is read from the contract.
@@ -40,6 +44,8 @@ The live app opens in **Practice** mode, which runs the real contract on a priva
 One person played every role, with test accounts and test ETH.
 
 ## The problem
+
+In 2025, India's National Consumer Helpline received 60,969 complaints about defective or damaged products bought online, 75,426 about wrong products, and 61,056 about replacements or refunds that were not given. ([Inc42, from a government reply in the Lok Sabha](https://inc42.com/buzz/5-1-lakh-complaints-filed-against-ecommerce-platforms-in-2025-govt/))
 
 In a case reported from Hyderabad in November 2026, a buyer paid ₹68,990 for a new laptop. The delivery agent refused an open-box check. A used laptop was inside. It was picked up as a return, and then the refund was refused after an "internal investigation". A consumer commission had to order it. ([Siasat](https://www.siasat.com/amazon-seller-fined-rs-68k-for-selling-used-laptop-as-new-to-hyderabad-buyer-3587029/))
 
@@ -61,6 +67,10 @@ In both cases a company with a stake in the answer decides. Neither side gets a 
 | The parcel stops moving | Whoever has it when the clock runs out |
 | Nobody can agree | Three randomly drawn, bonded jurors |
 
+![Nobody knows who broke the cup, so the seller, the warehouse and the courier share the loss. The courier has a worse record and pays more.](docs/images/result.jpg)
+
+*Practice mode: hidden damage with no clue. The courier has a worse record, so it pays ₹514 and the others pay ₹343 each.*
+
 4. Proof unlocks money. If the buyer and courier open the box together at the door and sign that it is fine, the seller gets 90% at once. If it stays sealed, 50%. The rest follows when the buyer confirms or the return window ends. The seller's own bond is 115% of the price, so this helps most when an insurer posts the bond, or when the buyer closes the order at the door.
 
 If the buyer is already sure at the door, one more signature closes the order: the seller gets 100% and every deposit is free. The app offers this as an extra choice, never the default, and says that it gives up the return window.
@@ -68,6 +78,10 @@ If the buyer is already sure at the door, one more signature closes the order: t
 5. Every firm sees its risk before it signs. For a sealed box the app shows the exact amount it would pay if the inside is broken and nobody can say when. Opening the box together takes that to zero.
 
 ### The AI, from the first photo to the last
+
+![The AI photo check marks two places on the saucer that changed between two photos](docs/images/ai.jpg)
+
+*Practice mode, with a sample photo. The crack is drawn on.*
 
 A small vision model lines up two photos, says whether they show a different item, and marks the areas that changed. It works at three moments:
 
