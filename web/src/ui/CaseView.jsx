@@ -202,7 +202,7 @@ function Cost({ order, client }) {
       <dl>
         <dt>Transactions</dt><dd>{cost.transactions}</dd>
         <dt>Gas</dt><dd>{Number(cost.gas).toLocaleString('en-IN')}</dd>
-        {!client.sandbox && <><dt>Network fee</dt><dd>{Number(formatEther(cost.fee)).toFixed(9)} test ETH</dd></>}
+        {!client.sandbox && <><dt>Network fee</dt><dd>{cost.fee > 0n && cost.fee < 10n ** 9n ? 'Less than 0.000000001' : Number(formatEther(cost.fee)).toFixed(9)} test ETH</dd></>}
       </dl>
       <p>Signing, photos and AI checks cost nothing.{client.sandbox ? ' Sepolia charges more gas for storage than this practice chain.' : ''}</p>
     </section>
