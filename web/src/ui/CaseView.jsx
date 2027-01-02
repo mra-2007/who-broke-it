@@ -88,15 +88,18 @@ export function CaseView({ client, orderId, story: storyId, chip, back, again })
           <CaseFile order={order} onOpened={() => setImports((n) => n + 1)} />
         </aside>
       </div>
-      {(mine || settled) && <NextBar at={Math.min(done + 1, story?.steps.length || 1)} of={story?.steps.length ?? 0} label={order.status === S.Disputed && step?.do === 'verdict' ? 'Look at the evidence, then sign the verdict.' : step?.say ?? 'Choose what happens next.'} busy={busy} live={!client.sandbox} finished={settled ? whoPays(order) : null} again={again} />}
+      {(mine || settled) && <NextBar at={Math.min(done + 1, story?.steps.length || 1)} of={story?.steps.length ?? 0} label={order.status === S.Disputed && step?.do === 'verdict' ? 'Look at the evidence, then sign the verdict.' : step?.say ?? 'Choose what happens next.'} busy={busy} live={!client.sandbox} finished={settled ? `${whoPays(order)}.` : null} again={again} />}
     </div>
   )
 }
 
 /** One line that says who carried the loss. */
 function whoPays(order) {
-  const names = order.history.find((e) => e.name === 'OrderSettled').args.paidByParty.flatMap((v, i) => (v > 0n ? [partyName(i)] : []))
-  return names.length ? `${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${names.length > 1 ? 'pay' : 'pays'}.` : 'Nobody owes anything.'
+  // A plain array, because the one from the chain library breaks when nobody pays.
+  const paid = [...order.history.find((e) => e.name === 'OrderSettled').args.paidByParty]
+  const names = paid.flatMap((v, i) => (v > 0n ? [partyName(i)] : []))
+  if (!names.length) return order.condition === 3 ? 'The buyer is refunded' : 'Nobody owes anything'
+  return `${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${names.length > 1 ? 'pay' : 'pays'}`
 }
 
 function Outcome({ order, client, mine, act, busy }) {
@@ -118,7 +121,7 @@ function Outcome({ order, client, mine, act, busy }) {
   ].filter(({ amount }) => amount > 0n)
   return (
     <section className="panel outcome">
-      <h2>{paid.length ? `${paid.map(({ i }) => partyName(i)).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${paid.length > 1 ? 'pay' : 'pays'}` : order.condition === 3 ? 'The buyer is refunded' : 'Nobody owes anything'}</h2>
+      <h2>{whoPays(order)}</h2>
       <Payments rows={rows} show={(v) => <Count value={Number(v)} show={(n) => rupees(BigInt(n))} />} />
       {!kept && !compensated && <p>{order.condition === 3 ? 'The seller is paid nothing, because the item was not what they sold.' : 'The seller has the item back.'}</p>}
       <p>No platform approved this. The contract paid it out of the money already locked.{!client.sandbox && <> <a href={`${SEPOLIA.explorer}/tx/${settled.hash}`} target="_blank" rel="noreferrer">See the payout on Etherscan</a></>}</p>
